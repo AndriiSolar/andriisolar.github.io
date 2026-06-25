@@ -31,7 +31,9 @@ import {
   BuildingOffice,
   HouseLine,
   Bank,
-  Download
+  Download,
+  List,
+  Globe
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,143 +103,338 @@ const getZvgDocumentUrl = (zvgId, landAbk, docType) => {
   return `${API}/zvg-document?zvg_id=${zvgId}&land_abk=${landAbk}&doc_type=${docType}`;
 };
 
-// Ukrainian translations
-const UI_TEXT = {
-  // Header
-  appTitle: "ZVG Екстрактор термінів",
-  fetchData: "Завантажити дані",
-  loading: "Завантаження...",
-  
-  // Navigation
-  dashboard: "Панель керування",
-  allAppointments: "Усі терміни",
-  classification: "Класифікація",
-  
-  // Dashboard
-  dashboardTitle: "Панель керування",
-  dashboardSubtitle: "Огляд термінів примусового продажу",
-  totalAppointments: "Всього термінів",
-  houses: "Будинки",
-  apartments: "Квартири",
-  landPlots: "Ділянки",
-  byState: "За федеральною землею",
-  recentAppointments: "Останні терміни",
-  
-  // Table headers
-  caseNumber: "Номер справи",
-  date: "Дата",
-  location: "Місце",
-  type: "Тип",
-  marketValue: "Ринкова вартість",
-  court: "Суд",
-  state: "Федеральна земля",
-  objectType: "Тип об'єкта",
-  category: "Категорія",
-  
-  // Filters
-  filters: "Фільтри",
-  allStates: "Усі федеральні землі",
-  allCategories: "Усі категорії",
-  allObjectTypes: "Усі типи об'єктів",
-  clearFilters: "Скинути фільтри",
-  results: "результатів",
-  priceRange: "Діапазон цін",
-  priceFrom: "Ціна від",
-  priceTo: "Ціна до",
-  search: "Пошук",
-  searchPlaceholder: "Пошук за номером, судом, містом...",
-  
-  // Detail sheet
-  appointmentDetails: "Деталі терміну",
-  address: "Адреса",
-  description: "Опис",
-  openInPortal: "Відкрити в ZVG-порталі",
-  documents: "Документи",
-  expertReport: "Експертний висновок (PDF)",
-  expose: "Експозе (PDF)",
-  photos: "Фотографії",
-  courtDocuments: "Судові документи (PDF)",
-  noDocuments: "Документи недоступні",
-  downloadPdf: "Завантажити PDF",
-  
-  // Object details
-  objectDetails: "Детальна інформація про об'єкт",
-  propertyType: "Тип нерухомості",
-  area: "Площа",
-  rooms: "Кімнати",
-  floors: "Поверхи",
-  yearBuilt: "Рік побудови",
-  condition: "Стан",
-  features: "Особливості",
-  landArea: "Площа ділянки",
-  livingArea: "Житлова площа",
-  usableArea: "Корисна площа",
-  basement: "Підвал",
-  garage: "Гараж",
-  parking: "Парковка",
-  heating: "Опалення",
-  energyClass: "Енергетичний клас",
-  
-  // Classification
-  classificationRules: "Правила класифікації",
-  classificationSubtitle: "Визначте, як класифікується нерухомість",
-  newRule: "Нове правило",
-  editRule: "Редагувати правило",
-  createRule: "Створити нове правило",
-  ruleName: "Назва категорії",
-  objectTypes: "Типи об'єктів",
-  ruleActive: "Правило активне",
-  save: "Зберегти",
-  cancel: "Скасувати",
-  deleteConfirm: "Справді видалити правило?",
-  
-  // Settings
-  settings: "Налаштування",
-  settingsSubtitle: "Налаштуйте завантаження даних та сповіщення",
-  statesForQuery: "Федеральні землі для запиту",
-  emailNotifications: "Email-сповіщення",
-  emailNotificationsDesc: "Отримуйте електронні листи про нові терміни",
-  emailAddress: "Email-адреса",
-  
-  // Notifications
-  notifications: "Сповіщення",
-  noNotifications: "Немає сповіщень",
-  markAllRead: "Прочитати всі",
-  
-  // Empty state
-  noAppointments: "Термінів не знайдено",
-  noAppointmentsDesc: "Натисніть 'Завантажити дані' для отримання термінів",
-  adjustFilters: "Змініть фільтри або завантажте нові дані",
-  
-  // Messages
-  fetchSuccess: "Завантаження завершено",
-  fetchError: "Помилка завантаження даних",
-  settingsSaved: "Налаштування збережено",
-  ruleCreated: "Правило створено",
-  ruleUpdated: "Правило оновлено",
-  ruleDeleted: "Правило видалено",
-  errorSaving: "Помилка збереження",
-  errorLoading: "Помилка завантаження термінів",
-  
-  // States - All German states with Ukrainian translations
-  states: {
-    bw: "Баден-Вюртемберг",
-    by: "Баварія", 
-    he: "Гессен",
-    rp: "Рейнланд-Пфальц",
-    th: "Тюрінгія",
-    sn: "Саксонія",
-    nw: "Північний Рейн-Вестфалія",
-    ni: "Нижня Саксонія",
-    st: "Саксонія-Ангальт",
-    br: "Бранденбург",
-    be: "Берлін",
-    sh: "Шлезвіг-Гольштейн",
-    mv: "Мекленбург-Передня Померанія",
-    hb: "Бремен",
-    hh: "Гамбург",
-    sl: "Саар"
+// Translations - Ukrainian and German
+const TRANSLATIONS = {
+  uk: {
+    // Header
+    appTitle: "ZVG Екстрактор термінів",
+    fetchData: "Завантажити дані",
+    loading: "Завантаження...",
+    
+    // Navigation
+    dashboard: "Панель керування",
+    allAppointments: "Усі терміни",
+    classification: "Класифікація",
+    
+    // Dashboard
+    dashboardTitle: "Панель керування",
+    dashboardSubtitle: "Огляд термінів примусового продажу",
+    totalAppointments: "Всього термінів",
+    houses: "Будинки",
+    apartments: "Квартири",
+    landPlots: "Ділянки",
+    byState: "За федеральною землею",
+    recentAppointments: "Останні терміни",
+    
+    // Table headers
+    caseNumber: "Номер справи",
+    date: "Дата",
+    location: "Місце",
+    type: "Тип",
+    marketValue: "Ринкова вартість",
+    court: "Суд",
+    state: "Федеральна земля",
+    objectType: "Тип об'єкта",
+    category: "Категорія",
+    
+    // Filters
+    filters: "Фільтри",
+    allStates: "Усі федеральні землі",
+    allCategories: "Усі категорії",
+    allObjectTypes: "Усі типи об'єктів",
+    clearFilters: "Скинути фільтри",
+    results: "результатів",
+    priceRange: "Діапазон цін",
+    priceFrom: "Ціна від",
+    priceTo: "Ціна до",
+    search: "Пошук",
+    searchPlaceholder: "Пошук за номером, судом, містом...",
+    
+    // Detail sheet
+    appointmentDetails: "Деталі терміну",
+    address: "Адреса",
+    description: "Опис",
+    openInPortal: "Відкрити в ZVG-порталі",
+    documents: "Документи",
+    expertReport: "Експертний висновок (PDF)",
+    expose: "Експозе (PDF)",
+    photos: "Фотографії",
+    courtDocuments: "Судові документи (PDF)",
+    noDocuments: "Документи недоступні",
+    downloadPdf: "Завантажити PDF",
+    
+    // Object details
+    objectDetails: "Детальна інформація про об'єкт",
+    propertyType: "Тип нерухомості",
+    area: "Площа",
+    rooms: "Кімнати",
+    floors: "Поверхи",
+    yearBuilt: "Рік побудови",
+    condition: "Стан",
+    features: "Особливості",
+    landArea: "Площа ділянки",
+    livingArea: "Житлова площа",
+    usableArea: "Корисна площа",
+    basement: "Підвал",
+    garage: "Гараж",
+    parking: "Парковка",
+    heating: "Опалення",
+    energyClass: "Енергетичний клас",
+    
+    // Classification
+    classificationRules: "Правила класифікації",
+    classificationSubtitle: "Визначте, як класифікується нерухомість",
+    newRule: "Нове правило",
+    editRule: "Редагувати правило",
+    createRule: "Створити нове правило",
+    ruleName: "Назва категорії",
+    objectTypes: "Типи об'єктів",
+    ruleActive: "Правило активне",
+    save: "Зберегти",
+    cancel: "Скасувати",
+    deleteConfirm: "Справді видалити правило?",
+    
+    // Settings
+    settings: "Налаштування",
+    settingsSubtitle: "Налаштуйте завантаження даних та сповіщення",
+    statesForQuery: "Федеральні землі для запиту",
+    emailNotifications: "Email-сповіщення",
+    emailNotificationsDesc: "Отримуйте електронні листи про нові терміни",
+    emailAddress: "Email-адреса",
+    language: "Мова",
+    
+    // Notifications
+    notifications: "Сповіщення",
+    noNotifications: "Немає сповіщень",
+    markAllRead: "Прочитати всі",
+    
+    // Empty state
+    noAppointments: "Термінів не знайдено",
+    noAppointmentsDesc: "Натисніть 'Завантажити дані' для отримання термінів",
+    adjustFilters: "Змініть фільтри або завантажте нові дані",
+    
+    // Messages
+    fetchSuccess: "Завантаження завершено",
+    fetchError: "Помилка завантаження даних",
+    settingsSaved: "Налаштування збережено",
+    ruleCreated: "Правило створено",
+    ruleUpdated: "Правило оновлено",
+    ruleDeleted: "Правило видалено",
+    errorSaving: "Помилка збереження",
+    errorLoading: "Помилка завантаження термінів",
+    validationError: "Будь ласка, введіть назву та оберіть хоча б один тип об'єкта",
+    all: "Усі",
+    reset: "Скинути",
+    
+    // Price ranges
+    priceRanges: [
+      "Усі ціни",
+      "до 50.000 €",
+      "50.000 - 100.000 €",
+      "100.000 - 200.000 €",
+      "200.000 - 500.000 €",
+      "понад 500.000 €"
+    ],
+    
+    // States - All German states with Ukrainian translations
+    states: {
+      bw: "Баден-Вюртемберг",
+      by: "Баварія", 
+      he: "Гессен",
+      rp: "Рейнланд-Пфальц",
+      th: "Тюрінгія",
+      sn: "Саксонія",
+      nw: "Північний Рейн-Вестфалія",
+      ni: "Нижня Саксонія",
+      st: "Саксонія-Ангальт",
+      br: "Бранденбург",
+      be: "Берлін",
+      sh: "Шлезвіг-Гольштейн",
+      mv: "Мекленбург-Передня Померанія",
+      hb: "Бремен",
+      hh: "Гамбург",
+      sl: "Саар"
+    },
+    
+    // Classifications
+    classifications: {
+      "Wohnhäuser": "Будинки",
+      "Wohnungen": "Квартири",
+      "Gewerbe": "Комерційна",
+      "Grundstücke": "Ділянки",
+      "Stellplätze": "Паркомісця",
+      "Sonstiges": "Інше"
+    }
+  },
+  de: {
+    // Header
+    appTitle: "ZVG Termin-Extraktor",
+    fetchData: "Daten abrufen",
+    loading: "Laden...",
+    
+    // Navigation
+    dashboard: "Dashboard",
+    allAppointments: "Alle Termine",
+    classification: "Klassifizierung",
+    
+    // Dashboard
+    dashboardTitle: "Dashboard",
+    dashboardSubtitle: "Übersicht der Zwangsversteigerungstermine",
+    totalAppointments: "Termine gesamt",
+    houses: "Häuser",
+    apartments: "Wohnungen",
+    landPlots: "Grundstücke",
+    byState: "Nach Bundesland",
+    recentAppointments: "Aktuelle Termine",
+    
+    // Table headers
+    caseNumber: "Aktenzeichen",
+    date: "Datum",
+    location: "Ort",
+    type: "Typ",
+    marketValue: "Verkehrswert",
+    court: "Gericht",
+    state: "Bundesland",
+    objectType: "Objekttyp",
+    category: "Kategorie",
+    
+    // Filters
+    filters: "Filter",
+    allStates: "Alle Bundesländer",
+    allCategories: "Alle Kategorien",
+    allObjectTypes: "Alle Objekttypen",
+    clearFilters: "Filter zurücksetzen",
+    results: "Ergebnisse",
+    priceRange: "Preisbereich",
+    priceFrom: "Preis von",
+    priceTo: "Preis bis",
+    search: "Suche",
+    searchPlaceholder: "Suche nach Aktenzeichen, Gericht, Stadt...",
+    
+    // Detail sheet
+    appointmentDetails: "Termindetails",
+    address: "Adresse",
+    description: "Beschreibung",
+    openInPortal: "Im ZVG-Portal öffnen",
+    documents: "Dokumente",
+    expertReport: "Gutachten (PDF)",
+    expose: "Exposé (PDF)",
+    photos: "Fotos",
+    courtDocuments: "Gerichtsdokumente (PDF)",
+    noDocuments: "Keine Dokumente verfügbar",
+    downloadPdf: "PDF herunterladen",
+    
+    // Object details
+    objectDetails: "Objektdetails",
+    propertyType: "Immobilientyp",
+    area: "Fläche",
+    rooms: "Zimmer",
+    floors: "Etagen",
+    yearBuilt: "Baujahr",
+    condition: "Zustand",
+    features: "Ausstattung",
+    landArea: "Grundstücksfläche",
+    livingArea: "Wohnfläche",
+    usableArea: "Nutzfläche",
+    basement: "Keller",
+    garage: "Garage",
+    parking: "Stellplatz",
+    heating: "Heizung",
+    energyClass: "Energieklasse",
+    
+    // Classification
+    classificationRules: "Klassifizierungsregeln",
+    classificationSubtitle: "Definieren Sie, wie Immobilien klassifiziert werden",
+    newRule: "Neue Regel",
+    editRule: "Regel bearbeiten",
+    createRule: "Neue Regel erstellen",
+    ruleName: "Kategoriename",
+    objectTypes: "Objekttypen",
+    ruleActive: "Regel aktiv",
+    save: "Speichern",
+    cancel: "Abbrechen",
+    deleteConfirm: "Regel wirklich löschen?",
+    
+    // Settings
+    settings: "Einstellungen",
+    settingsSubtitle: "Konfigurieren Sie Datenabruf und Benachrichtigungen",
+    statesForQuery: "Bundesländer für Abfrage",
+    emailNotifications: "E-Mail-Benachrichtigungen",
+    emailNotificationsDesc: "Erhalten Sie E-Mails über neue Termine",
+    emailAddress: "E-Mail-Adresse",
+    language: "Sprache",
+    
+    // Notifications
+    notifications: "Benachrichtigungen",
+    noNotifications: "Keine Benachrichtigungen",
+    markAllRead: "Alle gelesen",
+    
+    // Empty state
+    noAppointments: "Keine Termine gefunden",
+    noAppointmentsDesc: "Klicken Sie auf 'Daten abrufen' um Termine zu laden",
+    adjustFilters: "Passen Sie die Filter an oder laden Sie neue Daten",
+    
+    // Messages
+    fetchSuccess: "Abruf abgeschlossen",
+    fetchError: "Fehler beim Laden der Daten",
+    settingsSaved: "Einstellungen gespeichert",
+    ruleCreated: "Regel erstellt",
+    ruleUpdated: "Regel aktualisiert",
+    ruleDeleted: "Regel gelöscht",
+    errorSaving: "Fehler beim Speichern",
+    errorLoading: "Fehler beim Laden der Termine",
+    validationError: "Bitte geben Sie einen Namen ein und wählen Sie mindestens einen Objekttyp",
+    all: "Alle",
+    reset: "Zurücksetzen",
+    
+    // Price ranges
+    priceRanges: [
+      "Alle Preise",
+      "bis 50.000 €",
+      "50.000 - 100.000 €",
+      "100.000 - 200.000 €",
+      "200.000 - 500.000 €",
+      "über 500.000 €"
+    ],
+    
+    // States
+    states: {
+      bw: "Baden-Württemberg",
+      by: "Bayern", 
+      he: "Hessen",
+      rp: "Rheinland-Pfalz",
+      th: "Thüringen",
+      sn: "Sachsen",
+      nw: "Nordrhein-Westfalen",
+      ni: "Niedersachsen",
+      st: "Sachsen-Anhalt",
+      br: "Brandenburg",
+      be: "Berlin",
+      sh: "Schleswig-Holstein",
+      mv: "Mecklenburg-Vorpommern",
+      hb: "Bremen",
+      hh: "Hamburg",
+      sl: "Saarland"
+    },
+    
+    // Classifications
+    classifications: {
+      "Wohnhäuser": "Wohnhäuser",
+      "Wohnungen": "Wohnungen",
+      "Gewerbe": "Gewerbe",
+      "Grundstücke": "Grundstücke",
+      "Stellplätze": "Stellplätze",
+      "Sonstiges": "Sonstiges"
+    }
   }
+};
+
+// Get saved language or default to Ukrainian
+const getSavedLanguage = () => {
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('zvg-language') || 'uk';
+  }
+  return 'uk';
 };
 
 // Classification badge colors
@@ -248,16 +445,6 @@ const CLASSIFICATION_COLORS = {
   "Grundstücke": "bg-green-100 text-green-800",
   "Stellplätze": "bg-slate-100 text-slate-800",
   "Sonstiges": "bg-gray-100 text-gray-800",
-};
-
-// Classification translations to Ukrainian
-const CLASSIFICATION_UA = {
-  "Wohnhäuser": "Будинки",
-  "Wohnungen": "Квартири",
-  "Gewerbe": "Комерційна",
-  "Grundstücke": "Ділянки",
-  "Stellplätze": "Паркомісця",
-  "Sonstiges": "Інше",
 };
 
 // Bundesländer mapping - all states
@@ -280,14 +467,14 @@ const BUNDESLAENDER = {
   sl: "Saarland"
 };
 
-// Price range options
+// Price range options (values only - labels come from translations)
 const PRICE_RANGES = [
-  { label: "Усі ціни", min: null, max: null },
-  { label: "до 50.000 €", min: null, max: 50000 },
-  { label: "50.000 - 100.000 €", min: 50000, max: 100000 },
-  { label: "100.000 - 200.000 €", min: 100000, max: 200000 },
-  { label: "200.000 - 500.000 €", min: 200000, max: 500000 },
-  { label: "понад 500.000 €", min: 500000, max: null },
+  { min: null, max: null },
+  { min: null, max: 50000 },
+  { min: 50000, max: 100000 },
+  { min: 100000, max: 200000 },
+  { min: 200000, max: 500000 },
+  { min: 500000, max: null },
 ];
 
 function App() {
@@ -307,12 +494,22 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeView, setActiveView] = useState("dashboard");
   
+  // Language State
+  const [language, setLanguage] = useState(getSavedLanguage);
+  const t = TRANSLATIONS[language];
+  
   // Filter State
   const [filterBundesland, setFilterBundesland] = useState("all");
   const [filterKlassifizierung, setFilterKlassifizierung] = useState("all");
   const [filterObjektTyp, setFilterObjektTyp] = useState("all");
   const [filterPriceRange, setFilterPriceRange] = useState("all");
   const [filterSearch, setFilterSearch] = useState("");
+
+  // Language change handler
+  const changeLanguage = (newLang) => {
+    setLanguage(newLang);
+    localStorage.setItem('zvg-language', newLang);
+  };
 
   // Fetch data
   const fetchForeclosures = useCallback(async () => {
@@ -325,7 +522,7 @@ function App() {
       
       // Add price filter
       if (filterPriceRange !== "all") {
-        const priceRange = PRICE_RANGES.find((_, idx) => idx.toString() === filterPriceRange);
+        const priceRange = PRICE_RANGES[parseInt(filterPriceRange)];
         if (priceRange) {
           if (priceRange.min !== null) params.append("price_min", priceRange.min);
           if (priceRange.max !== null) params.append("price_max", priceRange.max);
@@ -336,9 +533,9 @@ function App() {
       setForeclosures(response.data);
     } catch (error) {
       console.error("Error fetching foreclosures:", error);
-      toast.error(UI_TEXT.errorLoading);
+      toast.error(t.errorLoading);
     }
-  }, [filterBundesland, filterKlassifizierung, filterObjektTyp, filterPriceRange, filterSearch]);
+  }, [filterBundesland, filterKlassifizierung, filterObjektTyp, filterPriceRange, filterSearch, t.errorLoading]);
 
   const fetchStatistics = async () => {
     try {
@@ -412,7 +609,7 @@ function App() {
     setFetching(true);
     try {
       const response = await axios.post(`${API}/fetch`);
-      toast.success(`${UI_TEXT.fetchSuccess}. ${response.data.new_count} нових термінів знайдено.`);
+      toast.success(`${t.fetchSuccess}. ${response.data.new_count} ${language === 'de' ? 'neue Termine gefunden' : 'нових термінів знайдено'}.`);
       await Promise.all([
         fetchForeclosures(),
         fetchStatistics(),
@@ -420,7 +617,7 @@ function App() {
       ]);
     } catch (error) {
       console.error("Error triggering fetch:", error);
-      toast.error(UI_TEXT.fetchError);
+      toast.error(t.fetchError);
     } finally {
       setFetching(false);
     }
@@ -430,10 +627,10 @@ function App() {
     try {
       const response = await axios.put(`${API}/settings`, newSettings);
       setSettings(response.data);
-      toast.success(UI_TEXT.settingsSaved);
+      toast.success(t.settingsSaved);
     } catch (error) {
       console.error("Error updating settings:", error);
-      toast.error(UI_TEXT.errorSaving);
+      toast.error(t.errorSaving);
     }
   };
 
@@ -470,41 +667,65 @@ function App() {
       
       {/* Header */}
       <header className="app-header flex items-center justify-between" data-testid="app-header">
-        <div className="flex items-center gap-3">
-          <Gavel size={28} weight="fill" className="text-[#0052FF]" />
-          <h1 className="text-xl font-semibold text-[#111827]">
-            {UI_TEXT.appTitle}
+        <div className="flex items-center gap-2 md:gap-3">
+          <Gavel size={24} weight="fill" className="text-[#0052FF] md:w-7 md:h-7" />
+          <h1 className="text-sm sm:text-base md:text-xl font-semibold text-[#111827] truncate max-w-[140px] sm:max-w-none">
+            {t.appTitle}
           </h1>
         </div>
         
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 md:gap-3">
+          {/* Language Switcher */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8 md:h-10 md:w-10" data-testid="language-switcher">
+                <Globe size={18} className="md:w-5 md:h-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" data-testid="language-dropdown">
+              <DropdownMenuItem 
+                onClick={() => changeLanguage('uk')}
+                className={language === 'uk' ? 'bg-blue-50' : ''}
+              >
+                🇺🇦 Українська
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => changeLanguage('de')}
+                className={language === 'de' ? 'bg-blue-50' : ''}
+              >
+                🇩🇪 Deutsch
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
           {/* Fetch Button */}
           <Button
             data-testid="trigger-fetch-btn"
             onClick={triggerFetch}
             disabled={fetching}
-            className="bg-[#0052FF] hover:bg-[#0040CC] text-white gap-2"
+            size="sm"
+            className="bg-[#0052FF] hover:bg-[#0040CC] text-white gap-1 md:gap-2 text-xs md:text-sm px-2 md:px-4"
           >
-            <ArrowClockwise size={18} className={fetching ? "animate-spin" : ""} />
-            {fetching ? UI_TEXT.loading : UI_TEXT.fetchData}
+            <ArrowClockwise size={16} className={fetching ? "animate-spin" : ""} />
+            <span className="hidden sm:inline">{fetching ? t.loading : t.fetchData}</span>
           </Button>
           
           {/* Notifications */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="relative" data-testid="notifications-btn">
-                <Bell size={20} />
+              <Button variant="ghost" size="icon" className="relative h-8 w-8 md:h-10 md:w-10" data-testid="notifications-btn">
+                <Bell size={18} className="md:w-5 md:h-5" />
                 {unreadCount > 0 && (
                   <span className="notification-dot" data-testid="notification-dot" />
                 )}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80" data-testid="notifications-dropdown">
+            <DropdownMenuContent align="end" className="w-72 md:w-80" data-testid="notifications-dropdown">
               <div className="flex items-center justify-between px-3 py-2">
-                <span className="font-semibold text-sm">{UI_TEXT.notifications}</span>
+                <span className="font-semibold text-sm">{t.notifications}</span>
                 {unreadCount > 0 && (
                   <Button variant="ghost" size="sm" onClick={markAllNotificationsRead} className="text-xs">
-                    {UI_TEXT.markAllRead}
+                    {t.markAllRead}
                   </Button>
                 )}
               </div>
@@ -512,7 +733,7 @@ function App() {
               <ScrollArea className="h-64">
                 {notifications.length === 0 ? (
                   <div className="p-4 text-center text-sm text-[#6B7280]">
-                    {UI_TEXT.noNotifications}
+                    {t.noNotifications}
                   </div>
                 ) : (
                   notifications.map((notification) => (
@@ -521,7 +742,7 @@ function App() {
                         {notification.message}
                       </div>
                       <div className="text-xs text-[#6B7280] mt-1">
-                        {new Date(notification.created_at).toLocaleString('uk-UA')}
+                        {new Date(notification.created_at).toLocaleString(language === 'de' ? 'de-DE' : 'uk-UA')}
                       </div>
                     </DropdownMenuItem>
                   ))
@@ -534,16 +755,17 @@ function App() {
           <Button 
             variant="ghost" 
             size="icon"
+            className="h-8 w-8 md:h-10 md:w-10"
             onClick={() => setSettingsOpen(true)}
             data-testid="settings-btn"
           >
-            <Gear size={20} />
+            <Gear size={18} className="md:w-5 md:h-5" />
           </Button>
         </div>
       </header>
 
       <div className="flex">
-        {/* Sidebar */}
+        {/* Sidebar - Hidden on mobile */}
         <aside className="app-sidebar" data-testid="app-sidebar">
           <nav className="py-4">
             <button
@@ -552,7 +774,7 @@ function App() {
               onClick={() => setActiveView("dashboard")}
             >
               <ChartBar size={20} />
-              <span>{UI_TEXT.dashboard}</span>
+              <span>{t.dashboard}</span>
             </button>
             <button
               data-testid="nav-termine"
@@ -560,7 +782,7 @@ function App() {
               onClick={() => setActiveView("termine")}
             >
               <Calendar size={20} />
-              <span>{UI_TEXT.allAppointments}</span>
+              <span>{t.allAppointments}</span>
             </button>
             <button
               data-testid="nav-klassifizierung"
@@ -568,7 +790,7 @@ function App() {
               onClick={() => setActiveView("klassifizierung")}
             >
               <Tag size={20} />
-              <span>{UI_TEXT.classification}</span>
+              <span>{t.classification}</span>
             </button>
           </nav>
         </aside>
@@ -585,6 +807,8 @@ function App() {
               foreclosures={foreclosures}
               loading={loading}
               onOpenDetail={openForeclosureDetail}
+              t={t}
+              language={language}
             />
           )}
 
@@ -607,6 +831,8 @@ function App() {
               onOpenDetail={openForeclosureDetail}
               hasActiveFilters={hasActiveFilters}
               clearAllFilters={clearAllFilters}
+              t={t}
+              language={language}
             />
           )}
 
@@ -615,26 +841,56 @@ function App() {
               rules={classificationRules}
               objektTypen={objektTypen}
               onRefresh={fetchClassificationRules}
+              t={t}
+              language={language}
             />
           )}
         </main>
       </div>
 
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobile-nav" data-testid="mobile-nav">
+        <button
+          data-testid="mobile-nav-dashboard"
+          className={`mobile-nav-item ${activeView === "dashboard" ? "active" : ""}`}
+          onClick={() => setActiveView("dashboard")}
+        >
+          <ChartBar size={20} />
+          <span>{t.dashboard}</span>
+        </button>
+        <button
+          data-testid="mobile-nav-termine"
+          className={`mobile-nav-item ${activeView === "termine" ? "active" : ""}`}
+          onClick={() => setActiveView("termine")}
+        >
+          <List size={20} />
+          <span>{t.allAppointments}</span>
+        </button>
+        <button
+          data-testid="mobile-nav-klassifizierung"
+          className={`mobile-nav-item ${activeView === "klassifizierung" ? "active" : ""}`}
+          onClick={() => setActiveView("klassifizierung")}
+        >
+          <Tag size={20} />
+          <span>{t.classification}</span>
+        </button>
+      </nav>
+
       {/* Detail Sheet */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent className="w-[550px] sm:w-[600px] overflow-y-auto bg-white" data-testid="detail-sheet">
+        <SheetContent className="w-full sm:w-[550px] md:w-[600px] overflow-y-auto bg-white" data-testid="detail-sheet">
           {selectedForeclosure && (
             <>
               <SheetHeader className="border-b pb-4">
                 <SheetTitle className="flex items-center gap-2 text-[#111827]">
                   <Gavel size={20} className="text-[#0052FF]" />
-                  {UI_TEXT.appointmentDetails}
+                  {t.appointmentDetails}
                 </SheetTitle>
                 <SheetDescription className="text-[#374151]">
-                  {UI_TEXT.caseNumber}: <span className="font-mono font-semibold text-[#111827]">{selectedForeclosure.aktenzeichen}</span>
+                  {t.caseNumber}: <span className="font-mono font-semibold text-[#111827]">{selectedForeclosure.aktenzeichen}</span>
                 </SheetDescription>
               </SheetHeader>
-              <ForeclosureDetail foreclosure={selectedForeclosure} />
+              <ForeclosureDetail foreclosure={selectedForeclosure} t={t} language={language} />
             </>
           )}
         </SheetContent>
@@ -646,19 +902,22 @@ function App() {
         onOpenChange={setSettingsOpen}
         settings={settings}
         onSave={updateSettings}
+        t={t}
+        language={language}
+        onLanguageChange={changeLanguage}
       />
     </div>
   );
 }
 
 // Dashboard View Component
-function DashboardView({ statistics, foreclosures, loading, onOpenDetail }) {
+function DashboardView({ statistics, foreclosures, loading, onOpenDetail, t, language }) {
   if (loading) {
     return (
       <div className="space-y-6" data-testid="dashboard-loading">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
           {[1, 2, 3, 4].map(i => (
-            <Skeleton key={i} className="h-24 rounded-md" />
+            <Skeleton key={i} className="h-20 md:h-24 rounded-md" />
           ))}
         </div>
         <Skeleton className="h-96 rounded-md" />
@@ -667,35 +926,35 @@ function DashboardView({ statistics, foreclosures, loading, onOpenDetail }) {
   }
 
   return (
-    <div className="space-y-6" data-testid="dashboard-view">
+    <div className="space-y-4 md:space-y-6" data-testid="dashboard-view">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-[#111827]">{UI_TEXT.dashboardTitle}</h2>
-        <p className="text-sm text-[#6B7280] mt-1">{UI_TEXT.dashboardSubtitle}</p>
+        <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-[#111827]">{t.dashboardTitle}</h2>
+        <p className="text-xs md:text-sm text-[#6B7280] mt-1">{t.dashboardSubtitle}</p>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <StatCard
-          icon={<Gavel size={24} className="text-[#0052FF]" />}
-          label={UI_TEXT.totalAppointments}
+          icon={<Gavel size={20} className="md:w-6 md:h-6 text-[#0052FF]" />}
+          label={t.totalAppointments}
           value={statistics?.total || 0}
           testId="stat-total"
         />
         <StatCard
-          icon={<House size={24} className="text-blue-600" />}
-          label={UI_TEXT.houses}
+          icon={<House size={20} className="md:w-6 md:h-6 text-blue-600" />}
+          label={t.houses}
           value={statistics?.by_classification?.["Wohnhäuser"] || 0}
           testId="stat-houses"
         />
         <StatCard
-          icon={<Buildings size={24} className="text-purple-600" />}
-          label={UI_TEXT.apartments}
+          icon={<Buildings size={20} className="md:w-6 md:h-6 text-purple-600" />}
+          label={t.apartments}
           value={statistics?.by_classification?.["Wohnungen"] || 0}
           testId="stat-apartments"
         />
         <StatCard
-          icon={<MapPin size={24} className="text-green-600" />}
-          label={UI_TEXT.landPlots}
+          icon={<MapPin size={20} className="md:w-6 md:h-6 text-green-600" />}
+          label={t.landPlots}
           value={statistics?.by_classification?.["Grundstücke"] || 0}
           testId="stat-land"
         />
@@ -704,13 +963,13 @@ function DashboardView({ statistics, foreclosures, loading, onOpenDetail }) {
       {/* By State */}
       {statistics?.by_state && Object.keys(statistics.by_state).length > 0 && (
         <div className="stat-card">
-          <h3 className="overline mb-4">{UI_TEXT.byState}</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <h3 className="overline mb-3 md:mb-4">{t.byState}</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 md:gap-4">
             {Object.entries(statistics.by_state).map(([state, count]) => (
-              <div key={state} className="text-center p-3 bg-[#F9FAFB] rounded-md border border-[#E5E7EB]">
-                <div className="text-2xl font-semibold text-[#111827]">{count}</div>
-                <div className="text-xs text-[#6B7280] mt-1">
-                  {UI_TEXT.states[Object.keys(BUNDESLAENDER).find(k => BUNDESLAENDER[k] === state)] || state}
+              <div key={state} className="text-center p-2 md:p-3 bg-[#F9FAFB] rounded-md border border-[#E5E7EB]">
+                <div className="text-lg md:text-2xl font-semibold text-[#111827]">{count}</div>
+                <div className="text-xs text-[#6B7280] mt-1 truncate">
+                  {t.states[Object.keys(BUNDESLAENDER).find(k => BUNDESLAENDER[k] === state)] || state}
                 </div>
               </div>
             ))}
@@ -720,63 +979,65 @@ function DashboardView({ statistics, foreclosures, loading, onOpenDetail }) {
 
       {/* Recent Foreclosures */}
       <div className="table-container">
-        <div className="p-4 border-b border-[#E5E7EB]">
-          <h3 className="font-semibold text-[#111827]">{UI_TEXT.recentAppointments}</h3>
+        <div className="p-3 md:p-4 border-b border-[#E5E7EB]">
+          <h3 className="font-semibold text-[#111827] text-sm md:text-base">{t.recentAppointments}</h3>
         </div>
         {foreclosures.length === 0 ? (
           <EmptyState
-            message={UI_TEXT.noAppointments}
-            description={UI_TEXT.noAppointmentsDesc}
+            message={t.noAppointments}
+            description={t.noAppointmentsDesc}
           />
         ) : (
-          <Table className="data-table">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.caseNumber}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.date}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.location}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.type}</TableHead>
-                <TableHead className="text-right text-[#374151] font-semibold">{UI_TEXT.marketValue}</TableHead>
-                <TableHead className="text-center text-[#374151] font-semibold">Link</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {foreclosures.slice(0, 10).map((f) => (
-                <TableRow 
-                  key={f.id} 
-                  className="cursor-pointer hover:bg-[#F3F4F6]"
-                  onClick={() => onOpenDetail(f)}
-                  data-testid={`foreclosure-row-${f.id}`}
-                >
-                  <TableCell className="font-mono text-sm text-[#111827] font-medium">{f.aktenzeichen}</TableCell>
-                  <TableCell className="font-mono text-sm text-[#111827]">{f.termin_datum}</TableCell>
-                  <TableCell className="text-[#111827]">{f.ort || f.gericht}</TableCell>
-                  <TableCell>
-                    <Badge className={`${CLASSIFICATION_COLORS[f.klassifizierung] || CLASSIFICATION_COLORS["Sonstiges"]} border-0 font-medium`}>
-                      {CLASSIFICATION_UA[f.klassifizierung] || f.klassifizierung}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-[#111827] font-semibold">{f.verkehrswert || "-"}</TableCell>
-                  <TableCell className="text-center">
-                    {f.zvg_id && (
-                      <a
-                        href={getZvgRedirectUrl(f.zvg_id, f.land_abk || f.bundesland_code)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#E0E7FF] hover:bg-[#C7D2FE] transition-colors text-xs font-medium text-[#0052FF]"
-                        title={`Термін ${f.aktenzeichen} на ZVG-порталі`}
-                        data-testid={`link-${f.id}`}
-                      >
-                        <LinkIcon size={14} />
-                        ZVG
-                      </a>
-                    )}
-                  </TableCell>
+          <div className="table-scroll-container">
+            <Table className="data-table min-w-[600px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-[#374151] font-semibold text-xs md:text-sm">{t.caseNumber}</TableHead>
+                  <TableHead className="text-[#374151] font-semibold text-xs md:text-sm">{t.date}</TableHead>
+                  <TableHead className="text-[#374151] font-semibold text-xs md:text-sm">{t.location}</TableHead>
+                  <TableHead className="text-[#374151] font-semibold text-xs md:text-sm">{t.type}</TableHead>
+                  <TableHead className="text-right text-[#374151] font-semibold text-xs md:text-sm">{t.marketValue}</TableHead>
+                  <TableHead className="text-center text-[#374151] font-semibold text-xs md:text-sm">Link</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {foreclosures.slice(0, 10).map((f) => (
+                  <TableRow 
+                    key={f.id} 
+                    className="cursor-pointer hover:bg-[#F3F4F6]"
+                    onClick={() => onOpenDetail(f)}
+                    data-testid={`foreclosure-row-${f.id}`}
+                  >
+                    <TableCell className="font-mono text-xs md:text-sm text-[#111827] font-medium">{f.aktenzeichen}</TableCell>
+                    <TableCell className="font-mono text-xs md:text-sm text-[#111827]">{f.termin_datum}</TableCell>
+                    <TableCell className="text-[#111827] text-xs md:text-sm">{f.ort || f.gericht}</TableCell>
+                    <TableCell>
+                      <Badge className={`${CLASSIFICATION_COLORS[f.klassifizierung] || CLASSIFICATION_COLORS["Sonstiges"]} border-0 font-medium text-xs`}>
+                        {t.classifications[f.klassifizierung] || f.klassifizierung}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-[#111827] font-semibold text-xs md:text-sm">{f.verkehrswert || "-"}</TableCell>
+                    <TableCell className="text-center">
+                      {f.zvg_id && (
+                        <a
+                          href={getZvgRedirectUrl(f.zvg_id, f.land_abk || f.bundesland_code)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#E0E7FF] hover:bg-[#C7D2FE] transition-colors text-xs font-medium text-[#0052FF]"
+                          title={language === 'de' ? `Termin ${f.aktenzeichen} im ZVG-Portal` : `Термін ${f.aktenzeichen} на ZVG-порталі`}
+                          data-testid={`link-${f.id}`}
+                        >
+                          <LinkIcon size={14} />
+                          ZVG
+                        </a>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </div>
     </div>
@@ -801,88 +1062,92 @@ function TermineView({
   classificationRules,
   onOpenDetail,
   hasActiveFilters,
-  clearAllFilters
+  clearAllFilters,
+  t,
+  language
 }) {
   return (
-    <div className="space-y-4" data-testid="termine-view">
+    <div className="space-y-3 md:space-y-4" data-testid="termine-view">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-[#111827]">{UI_TEXT.allAppointments}</h2>
-        <p className="text-sm text-[#6B7280] mt-1">{UI_TEXT.dashboardSubtitle}</p>
+        <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-[#111827]">{t.allAppointments}</h2>
+        <p className="text-xs md:text-sm text-[#6B7280] mt-1">{t.dashboardSubtitle}</p>
       </div>
 
       {/* Filter Bar */}
-      <div className="filter-bar space-y-4" data-testid="filter-bar">
+      <div className="filter-bar space-y-3 md:space-y-4" data-testid="filter-bar">
         {/* Search Row */}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 md:gap-4">
           <div className="flex items-center gap-2">
             <Funnel size={18} className="text-[#6B7280]" />
-            <span className="text-sm font-medium text-[#6B7280]">{UI_TEXT.filters}:</span>
+            <span className="text-sm font-medium text-[#6B7280]">{t.filters}:</span>
           </div>
-          <div className="flex-1 max-w-md">
+          <div className="flex-1">
             <div className="relative">
               <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
               <Input
-                placeholder={UI_TEXT.searchPlaceholder}
+                placeholder={t.searchPlaceholder}
                 value={filterSearch}
                 onChange={(e) => setFilterSearch(e.target.value)}
-                className="pl-10"
+                className="pl-10 text-sm"
                 data-testid="filter-search"
               />
             </div>
           </div>
           
-          {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearAllFilters}
-              className="text-[#6B7280] hover:text-[#111827]"
-              data-testid="clear-filters-btn"
-            >
-              <X size={16} className="mr-1" />
-              {UI_TEXT.clearFilters}
-            </Button>
-          )}
+          <div className="flex items-center justify-between sm:justify-end gap-2">
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-[#6B7280] hover:text-[#111827] text-xs"
+                data-testid="clear-filters-btn"
+              >
+                <X size={14} className="mr-1" />
+                {t.clearFilters}
+              </Button>
+            )}
 
-          <div className="ml-auto text-sm text-[#6B7280] font-medium">
-            {foreclosures.length} {UI_TEXT.results}
+            <div className="text-xs md:text-sm text-[#6B7280] font-medium whitespace-nowrap">
+              {foreclosures.length} {t.results}
+            </div>
           </div>
         </div>
         
         {/* Filter Dropdowns Row */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 md:gap-3">
           <Select value={filterBundesland} onValueChange={setFilterBundesland}>
-            <SelectTrigger className="w-[200px]" data-testid="filter-bundesland">
-              <SelectValue placeholder={UI_TEXT.state} />
+            <SelectTrigger className="w-full sm:w-[180px] text-sm" data-testid="filter-bundesland">
+              <SelectValue placeholder={t.state} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{UI_TEXT.allStates}</SelectItem>
+              <SelectItem value="all">{t.allStates}</SelectItem>
               {Object.entries(BUNDESLAENDER).map(([code, name]) => (
-                <SelectItem key={code} value={code}>{UI_TEXT.states[code]}</SelectItem>
+                <SelectItem key={code} value={code}>{t.states[code]}</SelectItem>
               ))}
             </SelectContent>
           </Select>
 
           <Select value={filterKlassifizierung} onValueChange={setFilterKlassifizierung}>
-            <SelectTrigger className="w-[180px]" data-testid="filter-klassifizierung">
-              <SelectValue placeholder={UI_TEXT.category} />
+            <SelectTrigger className="w-full sm:w-[160px] text-sm" data-testid="filter-klassifizierung">
+              <SelectValue placeholder={t.category} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{UI_TEXT.allCategories}</SelectItem>
+              <SelectItem value="all">{t.allCategories}</SelectItem>
               {classificationRules.map(rule => (
                 <SelectItem key={rule.id} value={rule.name}>
-                  {CLASSIFICATION_UA[rule.name] || rule.name}
+                  {t.classifications[rule.name] || rule.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
           <Select value={filterObjektTyp} onValueChange={setFilterObjektTyp}>
-            <SelectTrigger className="w-[220px]" data-testid="filter-objekt-typ">
-              <SelectValue placeholder={UI_TEXT.objectType} />
+            <SelectTrigger className="w-full sm:w-[200px] text-sm" data-testid="filter-objekt-typ">
+              <SelectValue placeholder={t.objectType} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{UI_TEXT.allObjectTypes}</SelectItem>
+              <SelectItem value="all">{t.allObjectTypes}</SelectItem>
               {objektTypen.map(type => (
                 <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
               ))}
@@ -890,13 +1155,13 @@ function TermineView({
           </Select>
 
           <Select value={filterPriceRange} onValueChange={setFilterPriceRange}>
-            <SelectTrigger className="w-[200px]" data-testid="filter-price">
-              <SelectValue placeholder={UI_TEXT.priceRange} />
+            <SelectTrigger className="w-full sm:w-[180px] text-sm" data-testid="filter-price">
+              <SelectValue placeholder={t.priceRange} />
             </SelectTrigger>
             <SelectContent>
-              {PRICE_RANGES.map((range, idx) => (
+              {t.priceRanges.map((label, idx) => (
                 <SelectItem key={idx} value={idx === 0 ? "all" : idx.toString()}>
-                  {range.label}
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -914,49 +1179,43 @@ function TermineView({
           </div>
         ) : foreclosures.length === 0 ? (
           <EmptyState
-            message={UI_TEXT.noAppointments}
-            description={UI_TEXT.adjustFilters}
+            message={t.noAppointments}
+            description={t.adjustFilters}
           />
         ) : (
-          <Table className="data-table">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.caseNumber}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.date}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.court}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.state}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.objectType}</TableHead>
-                <TableHead className="text-[#374151] font-semibold">{UI_TEXT.category}</TableHead>
-                <TableHead className="text-right text-[#374151] font-semibold">{UI_TEXT.marketValue}</TableHead>
-                <TableHead className="text-center text-[#374151] font-semibold">Link</TableHead>
-                <TableHead></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            {/* Mobile Card View */}
+            <div className="block md:hidden">
               {foreclosures.map((f) => (
-                <TableRow 
+                <div 
                   key={f.id}
-                  className="cursor-pointer hover:bg-[#F3F4F6]"
+                  className="mobile-foreclosure-card cursor-pointer"
                   onClick={() => onOpenDetail(f)}
-                  data-testid={`foreclosure-row-${f.id}`}
+                  data-testid={`mobile-foreclosure-${f.id}`}
                 >
-                  <TableCell className="font-mono text-sm font-semibold text-[#111827]">{f.aktenzeichen}</TableCell>
-                  <TableCell className="font-mono text-sm text-[#111827]">
-                    {f.termin_datum}
-                    {f.termin_zeit && <span className="text-[#6B7280] ml-1">{f.termin_zeit}</span>}
-                  </TableCell>
-                  <TableCell className="text-sm text-[#111827]">{f.gericht}</TableCell>
-                  <TableCell className="text-sm text-[#111827]">
-                    {UI_TEXT.states[f.bundesland_code] || f.bundesland}
-                  </TableCell>
-                  <TableCell className="text-sm text-[#111827]">{f.objekt_typ}</TableCell>
-                  <TableCell>
-                    <Badge className={`${CLASSIFICATION_COLORS[f.klassifizierung] || CLASSIFICATION_COLORS["Sonstiges"]} border-0 font-medium`}>
-                      {CLASSIFICATION_UA[f.klassifizierung] || f.klassifizierung}
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="font-mono text-sm font-semibold text-[#111827]">{f.aktenzeichen}</div>
+                    <Badge className={`${CLASSIFICATION_COLORS[f.klassifizierung] || CLASSIFICATION_COLORS["Sonstiges"]} border-0 font-medium text-xs`}>
+                      {t.classifications[f.klassifizierung] || f.klassifizierung}
                     </Badge>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-sm font-semibold text-[#111827]">{f.verkehrswert || "-"}</TableCell>
-                  <TableCell className="text-center">
+                  </div>
+                  <div className="space-y-1 text-sm">
+                    <div className="flex items-center gap-2 text-[#6B7280]">
+                      <Calendar size={14} />
+                      <span>{f.termin_datum}</span>
+                      {f.termin_zeit && <span className="text-[#9CA3AF]">{f.termin_zeit}</span>}
+                    </div>
+                    <div className="flex items-center gap-2 text-[#6B7280]">
+                      <Bank size={14} />
+                      <span className="truncate">{f.gericht}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[#6B7280]">
+                      <MapPin size={14} />
+                      <span>{t.states[f.bundesland_code] || f.bundesland}</span>
+                    </div>
+                  </div>
+                  <div className="flex justify-between items-center mt-3 pt-2 border-t border-[#E5E7EB]">
+                    <div className="font-mono font-semibold text-[#111827]">{f.verkehrswert || "-"}</div>
                     {f.zvg_id && (
                       <a
                         href={getZvgRedirectUrl(f.zvg_id, f.land_abk || f.bundesland_code)}
@@ -964,21 +1223,82 @@ function TermineView({
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#E0E7FF] hover:bg-[#C7D2FE] transition-colors text-xs font-medium text-[#0052FF]"
-                        title={`Термін ${f.aktenzeichen} на ZVG-порталі`}
-                        data-testid={`link-${f.id}`}
+                        data-testid={`mobile-link-${f.id}`}
                       >
                         <LinkIcon size={14} />
                         ZVG
                       </a>
                     )}
-                  </TableCell>
-                  <TableCell>
-                    <CaretRight size={16} className="text-[#9CA3AF]" />
-                  </TableCell>
-                </TableRow>
+                  </div>
+                </div>
               ))}
-            </TableBody>
-          </Table>
+            </div>
+            
+            {/* Desktop Table View */}
+            <div className="hidden md:block table-scroll-container">
+              <Table className="data-table min-w-[900px]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-[#374151] font-semibold">{t.caseNumber}</TableHead>
+                    <TableHead className="text-[#374151] font-semibold">{t.date}</TableHead>
+                    <TableHead className="text-[#374151] font-semibold">{t.court}</TableHead>
+                    <TableHead className="text-[#374151] font-semibold">{t.state}</TableHead>
+                    <TableHead className="text-[#374151] font-semibold">{t.objectType}</TableHead>
+                    <TableHead className="text-[#374151] font-semibold">{t.category}</TableHead>
+                    <TableHead className="text-right text-[#374151] font-semibold">{t.marketValue}</TableHead>
+                    <TableHead className="text-center text-[#374151] font-semibold">Link</TableHead>
+                    <TableHead></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {foreclosures.map((f) => (
+                    <TableRow 
+                      key={f.id}
+                      className="cursor-pointer hover:bg-[#F3F4F6]"
+                      onClick={() => onOpenDetail(f)}
+                      data-testid={`foreclosure-row-${f.id}`}
+                    >
+                      <TableCell className="font-mono text-sm font-semibold text-[#111827]">{f.aktenzeichen}</TableCell>
+                      <TableCell className="font-mono text-sm text-[#111827]">
+                        {f.termin_datum}
+                        {f.termin_zeit && <span className="text-[#6B7280] ml-1">{f.termin_zeit}</span>}
+                      </TableCell>
+                      <TableCell className="text-sm text-[#111827]">{f.gericht}</TableCell>
+                      <TableCell className="text-sm text-[#111827]">
+                        {t.states[f.bundesland_code] || f.bundesland}
+                      </TableCell>
+                      <TableCell className="text-sm text-[#111827]">{f.objekt_typ}</TableCell>
+                      <TableCell>
+                        <Badge className={`${CLASSIFICATION_COLORS[f.klassifizierung] || CLASSIFICATION_COLORS["Sonstiges"]} border-0 font-medium`}>
+                          {t.classifications[f.klassifizierung] || f.klassifizierung}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-sm font-semibold text-[#111827]">{f.verkehrswert || "-"}</TableCell>
+                      <TableCell className="text-center">
+                        {f.zvg_id && (
+                          <a
+                            href={getZvgRedirectUrl(f.zvg_id, f.land_abk || f.bundesland_code)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#E0E7FF] hover:bg-[#C7D2FE] transition-colors text-xs font-medium text-[#0052FF]"
+                            title={language === 'de' ? `Termin ${f.aktenzeichen} im ZVG-Portal` : `Термін ${f.aktenzeichen} на ZVG-порталі`}
+                            data-testid={`link-${f.id}`}
+                          >
+                            <LinkIcon size={14} />
+                            ZVG
+                          </a>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <CaretRight size={16} className="text-[#9CA3AF]" />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -986,7 +1306,7 @@ function TermineView({
 }
 
 // Klassifizierung View Component
-function KlassifizierungView({ rules, objektTypen, onRefresh }) {
+function KlassifizierungView({ rules, objektTypen, onRefresh, t, language }) {
   const [editingRule, setEditingRule] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -994,73 +1314,73 @@ function KlassifizierungView({ rules, objektTypen, onRefresh }) {
     try {
       if (editingRule) {
         await axios.put(`${API}/classification-rules/${rule.id}`, rule);
-        toast.success(UI_TEXT.ruleUpdated);
+        toast.success(t.ruleUpdated);
       } else {
         await axios.post(`${API}/classification-rules`, rule);
-        toast.success(UI_TEXT.ruleCreated);
+        toast.success(t.ruleCreated);
       }
       setDialogOpen(false);
       setEditingRule(null);
       onRefresh();
     } catch (error) {
       console.error("Error saving rule:", error);
-      toast.error(UI_TEXT.errorSaving);
+      toast.error(t.errorSaving);
     }
   };
 
   const handleDeleteRule = async (ruleId) => {
-    if (!window.confirm(UI_TEXT.deleteConfirm)) return;
+    if (!window.confirm(t.deleteConfirm)) return;
     try {
       await axios.delete(`${API}/classification-rules/${ruleId}`);
-      toast.success(UI_TEXT.ruleDeleted);
+      toast.success(t.ruleDeleted);
       onRefresh();
     } catch (error) {
       console.error("Error deleting rule:", error);
-      toast.error(UI_TEXT.errorSaving);
+      toast.error(t.errorSaving);
     }
   };
 
   return (
-    <div className="space-y-6" data-testid="klassifizierung-view">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 md:space-y-6" data-testid="klassifizierung-view">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-[#111827]">{UI_TEXT.classificationRules}</h2>
-          <p className="text-sm text-[#6B7280] mt-1">{UI_TEXT.classificationSubtitle}</p>
+          <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-[#111827]">{t.classificationRules}</h2>
+          <p className="text-xs md:text-sm text-[#6B7280] mt-1">{t.classificationSubtitle}</p>
         </div>
         <Button
           onClick={() => {
             setEditingRule(null);
             setDialogOpen(true);
           }}
-          className="bg-[#0052FF] hover:bg-[#0040CC] text-white gap-2"
+          className="bg-[#0052FF] hover:bg-[#0040CC] text-white gap-2 text-sm w-full sm:w-auto"
           data-testid="add-rule-btn"
         >
           <Plus size={18} />
-          {UI_TEXT.newRule}
+          {t.newRule}
         </Button>
       </div>
 
-      <div className="grid gap-4">
+      <div className="grid gap-3 md:gap-4">
         {rules.map((rule) => (
           <div 
             key={rule.id} 
-            className="stat-card flex items-center justify-between"
+            className="stat-card flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             data-testid={`rule-card-${rule.id}`}
           >
-            <div className="flex items-center gap-4">
-              <div className={`w-3 h-3 rounded-full ${rule.active ? 'bg-[#10B981]' : 'bg-[#D1D5DB]'}`} />
-              <div>
-                <h4 className="font-semibold text-[#111827]">
-                  {CLASSIFICATION_UA[rule.name] || rule.name}
+            <div className="flex items-center gap-3 md:gap-4">
+              <div className={`w-3 h-3 rounded-full flex-shrink-0 ${rule.active ? 'bg-[#10B981]' : 'bg-[#D1D5DB]'}`} />
+              <div className="min-w-0">
+                <h4 className="font-semibold text-[#111827] text-sm md:text-base">
+                  {t.classifications[rule.name] || rule.name}
                 </h4>
-                <p className="text-sm text-[#6B7280] mt-1">
+                <p className="text-xs md:text-sm text-[#6B7280] mt-1 truncate">
                   {rule.objekt_typ_ids.map(id => 
                     objektTypen.find(t => t.id === id)?.name || id
                   ).join(", ")}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-end sm:self-auto">
               <Button
                 variant="ghost"
                 size="icon"
@@ -1092,13 +1412,14 @@ function KlassifizierungView({ rules, objektTypen, onRefresh }) {
         rule={editingRule}
         objektTypen={objektTypen}
         onSave={handleSaveRule}
+        t={t}
       />
     </div>
   );
 }
 
 // Rule Dialog Component
-function RuleDialog({ open, onOpenChange, rule, objektTypen, onSave }) {
+function RuleDialog({ open, onOpenChange, rule, objektTypen, onSave, t }) {
   const [name, setName] = useState("");
   const [selectedTypes, setSelectedTypes] = useState([]);
   const [active, setActive] = useState(true);
@@ -1117,7 +1438,7 @@ function RuleDialog({ open, onOpenChange, rule, objektTypen, onSave }) {
 
   const handleSubmit = () => {
     if (!name.trim() || selectedTypes.length === 0) {
-      toast.error("Будь ласка, введіть назву та оберіть хоча б один тип об'єкта");
+      toast.error(t.validationError);
       return;
     }
     onSave({
@@ -1138,26 +1459,26 @@ function RuleDialog({ open, onOpenChange, rule, objektTypen, onSave }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]" data-testid="rule-dialog">
+      <DialogContent className="w-[95vw] max-w-[500px]" data-testid="rule-dialog">
         <DialogHeader>
-          <DialogTitle>{rule ? UI_TEXT.editRule : UI_TEXT.createRule}</DialogTitle>
+          <DialogTitle>{rule ? t.editRule : t.createRule}</DialogTitle>
           <DialogDescription>
-            {UI_TEXT.classificationSubtitle}
+            {t.classificationSubtitle}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label htmlFor="rule-name">{UI_TEXT.ruleName}</Label>
+            <Label htmlFor="rule-name">{t.ruleName}</Label>
             <Input
               id="rule-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="напр. Будинки"
+              placeholder={t.classifications["Wohnhäuser"]}
               data-testid="rule-name-input"
             />
           </div>
           <div className="space-y-2">
-            <Label>{UI_TEXT.objectTypes}</Label>
+            <Label>{t.objectTypes}</Label>
             <ScrollArea className="h-48 border rounded-md p-3">
               <div className="space-y-2">
                 {objektTypen.map((type) => (
@@ -1183,19 +1504,19 @@ function RuleDialog({ open, onOpenChange, rule, objektTypen, onSave }) {
               onCheckedChange={setActive}
               data-testid="rule-active-switch"
             />
-            <Label htmlFor="rule-active">{UI_TEXT.ruleActive}</Label>
+            <Label htmlFor="rule-active">{t.ruleActive}</Label>
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {UI_TEXT.cancel}
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
+            {t.cancel}
           </Button>
           <Button 
             onClick={handleSubmit}
-            className="bg-[#0052FF] hover:bg-[#0040CC] text-white"
+            className="bg-[#0052FF] hover:bg-[#0040CC] text-white w-full sm:w-auto"
             data-testid="save-rule-btn"
           >
-            {UI_TEXT.save}
+            {t.save}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1203,8 +1524,8 @@ function RuleDialog({ open, onOpenChange, rule, objektTypen, onSave }) {
   );
 }
 
-// Settings Dialog Component with all states
-function SettingsDialog({ open, onOpenChange, settings, onSave }) {
+// Settings Dialog Component with all states and language selection
+function SettingsDialog({ open, onOpenChange, settings, onSave, t, language, onLanguageChange }) {
   const [emailEnabled, setEmailEnabled] = useState(false);
   const [email, setEmail] = useState("");
   const [selectedStates, setSelectedStates] = useState([]);
@@ -1246,31 +1567,61 @@ function SettingsDialog({ open, onOpenChange, settings, onSave }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto" data-testid="settings-dialog">
+      <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto" data-testid="settings-dialog">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Gear size={20} />
-            {UI_TEXT.settings}
+            {t.settings}
           </DialogTitle>
           <DialogDescription>
-            {UI_TEXT.settingsSubtitle}
+            {t.settingsSubtitle}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-6 py-4">
+          {/* Language Selection */}
+          <div className="space-y-3">
+            <Label className="text-sm font-semibold flex items-center gap-2">
+              <Globe size={16} />
+              {t.language}
+            </Label>
+            <div className="flex gap-2">
+              <Button
+                variant={language === 'uk' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => onLanguageChange('uk')}
+                className={language === 'uk' ? 'bg-[#0052FF] hover:bg-[#0040CC]' : ''}
+                data-testid="lang-uk-btn"
+              >
+                🇺🇦 Українська
+              </Button>
+              <Button
+                variant={language === 'de' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => onLanguageChange('de')}
+                className={language === 'de' ? 'bg-[#0052FF] hover:bg-[#0040CC]' : ''}
+                data-testid="lang-de-btn"
+              >
+                🇩🇪 Deutsch
+              </Button>
+            </div>
+          </div>
+
+          <Separator />
+
           {/* Bundesländer Selection */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label className="text-sm font-semibold">{UI_TEXT.statesForQuery}</Label>
+              <Label className="text-sm font-semibold">{t.statesForQuery}</Label>
               <div className="flex gap-2">
                 <Button variant="ghost" size="sm" onClick={selectAllStates} className="text-xs">
-                  Усі
+                  {t.all}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={deselectAllStates} className="text-xs">
-                  Скинути
+                  {t.reset}
                 </Button>
               </div>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto border rounded-md p-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-48 md:max-h-64 overflow-y-auto border rounded-md p-3">
               {Object.entries(BUNDESLAENDER).map(([code, name]) => (
                 <div key={code} className="flex items-center space-x-2">
                   <Checkbox
@@ -1279,8 +1630,8 @@ function SettingsDialog({ open, onOpenChange, settings, onSave }) {
                     onCheckedChange={() => toggleState(code)}
                     data-testid={`state-checkbox-${code}`}
                   />
-                  <Label htmlFor={`state-${code}`} className="text-sm cursor-pointer">
-                    {UI_TEXT.states[code]}
+                  <Label htmlFor={`state-${code}`} className="text-xs md:text-sm cursor-pointer truncate">
+                    {t.states[code]}
                   </Label>
                 </div>
               ))}
@@ -1293,9 +1644,9 @@ function SettingsDialog({ open, onOpenChange, settings, onSave }) {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <Label className="text-sm font-semibold">{UI_TEXT.emailNotifications}</Label>
+                <Label className="text-sm font-semibold">{t.emailNotifications}</Label>
                 <p className="text-xs text-[#6B7280] mt-1">
-                  {UI_TEXT.emailNotificationsDesc}
+                  {t.emailNotificationsDesc}
                 </p>
               </div>
               <Switch
@@ -1306,9 +1657,9 @@ function SettingsDialog({ open, onOpenChange, settings, onSave }) {
             </div>
             {emailEnabled && (
               <div className="space-y-2">
-                <Label htmlFor="notification-email" className="text-sm">{UI_TEXT.emailAddress}</Label>
+                <Label htmlFor="notification-email" className="text-sm">{t.emailAddress}</Label>
                 <div className="flex gap-2">
-                  <EnvelopeSimple size={18} className="text-[#6B7280] mt-2" />
+                  <EnvelopeSimple size={18} className="text-[#6B7280] mt-2 flex-shrink-0" />
                   <Input
                     id="notification-email"
                     type="email"
@@ -1322,16 +1673,16 @@ function SettingsDialog({ open, onOpenChange, settings, onSave }) {
             )}
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {UI_TEXT.cancel}
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
+            {t.cancel}
           </Button>
           <Button 
             onClick={handleSave}
-            className="bg-[#0052FF] hover:bg-[#0040CC] text-white"
+            className="bg-[#0052FF] hover:bg-[#0040CC] text-white w-full sm:w-auto"
             data-testid="save-settings-btn"
           >
-            {UI_TEXT.save}
+            {t.save}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1340,7 +1691,7 @@ function SettingsDialog({ open, onOpenChange, settings, onSave }) {
 }
 
 // Enhanced Foreclosure Detail Component with better contrast and PDF links
-function ForeclosureDetail({ foreclosure }) {
+function ForeclosureDetail({ foreclosure, t, language }) {
   // Get zvg_id and land_abk directly from foreclosure data
   const zvgId = foreclosure.zvg_id;
   const landAbk = foreclosure.land_abk || foreclosure.bundesland_code;
@@ -1351,19 +1702,19 @@ function ForeclosureDetail({ foreclosure }) {
     return {
       gutachten: {
         url: getZvgDocumentUrl(zvgId, landAbk, 'gutachten'),
-        label: UI_TEXT.expertReport
+        label: t.expertReport
       },
       expose: {
         url: getZvgDocumentUrl(zvgId, landAbk, 'expose'),
-        label: UI_TEXT.expose
+        label: t.expose
       },
       fotos: {
         url: getZvgDocumentUrl(zvgId, landAbk, 'fotos'),
-        label: UI_TEXT.photos
+        label: t.photos
       },
       gerichtsdokumente: {
         url: getZvgDocumentUrl(zvgId, landAbk, 'dokumente'),
-        label: UI_TEXT.courtDocuments
+        label: t.courtDocuments
       },
     };
   };
@@ -1435,41 +1786,41 @@ function ForeclosureDetail({ foreclosure }) {
   const objectDetails = generateObjectDetails();
 
   return (
-    <div className="mt-6 space-y-6" data-testid="foreclosure-detail">
+    <div className="mt-4 md:mt-6 space-y-4 md:space-y-6" data-testid="foreclosure-detail">
       {/* Classification Badge */}
       <Badge className={`${CLASSIFICATION_COLORS[foreclosure.klassifizierung] || CLASSIFICATION_COLORS["Sonstiges"]} border-0 text-sm font-semibold`}>
-        {CLASSIFICATION_UA[foreclosure.klassifizierung] || foreclosure.klassifizierung}
+        {t.classifications[foreclosure.klassifizierung] || foreclosure.klassifizierung}
       </Badge>
 
       {/* Key Info - Improved Contrast */}
-      <div className="grid grid-cols-2 gap-4 bg-[#F9FAFB] p-4 rounded-lg border border-[#E5E7EB]">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 bg-[#F9FAFB] p-3 md:p-4 rounded-lg border border-[#E5E7EB]">
         <DetailItem 
-          icon={<Calendar size={18} className="text-[#0052FF]" />} 
-          label={UI_TEXT.date} 
+          icon={<Calendar size={16} className="md:w-[18px] md:h-[18px] text-[#0052FF]" />} 
+          label={t.date} 
           value={`${foreclosure.termin_datum}${foreclosure.termin_zeit ? ` ${foreclosure.termin_zeit}` : ''}`}
           mono
         />
         <DetailItem 
-          icon={<Bank size={18} className="text-[#0052FF]" />} 
-          label={UI_TEXT.court} 
+          icon={<Bank size={16} className="md:w-[18px] md:h-[18px] text-[#0052FF]" />} 
+          label={t.court} 
           value={foreclosure.gericht}
         />
         <DetailItem 
-          icon={<MapPin size={18} className="text-[#0052FF]" />} 
-          label={UI_TEXT.state} 
-          value={UI_TEXT.states[foreclosure.bundesland_code] || foreclosure.bundesland}
+          icon={<MapPin size={16} className="md:w-[18px] md:h-[18px] text-[#0052FF]" />} 
+          label={t.state} 
+          value={t.states[foreclosure.bundesland_code] || foreclosure.bundesland}
         />
         <DetailItem 
-          icon={<HouseLine size={18} className="text-[#0052FF]" />} 
-          label={UI_TEXT.objectType} 
+          icon={<HouseLine size={16} className="md:w-[18px] md:h-[18px] text-[#0052FF]" />} 
+          label={t.objectType} 
           value={foreclosure.objekt_typ}
         />
       </div>
 
       {/* Address if available */}
       {(foreclosure.adresse || foreclosure.plz || foreclosure.ort) && (
-        <div className="bg-white p-4 rounded-lg border border-[#E5E7EB]">
-          <h4 className="text-xs uppercase tracking-wider font-semibold text-[#374151] mb-2">{UI_TEXT.address}</h4>
+        <div className="bg-white p-3 md:p-4 rounded-lg border border-[#E5E7EB]">
+          <h4 className="text-xs uppercase tracking-wider font-semibold text-[#374151] mb-2">{t.address}</h4>
           <p className="text-sm text-[#111827] font-medium">
             {foreclosure.adresse && <span>{foreclosure.adresse}<br /></span>}
             {foreclosure.plz} {foreclosure.ort}
@@ -1479,20 +1830,20 @@ function ForeclosureDetail({ foreclosure }) {
 
       {/* Description */}
       {foreclosure.beschreibung && (
-        <div className="bg-white p-4 rounded-lg border border-[#E5E7EB]">
-          <h4 className="text-xs uppercase tracking-wider font-semibold text-[#374151] mb-2">{UI_TEXT.description}</h4>
+        <div className="bg-white p-3 md:p-4 rounded-lg border border-[#E5E7EB]">
+          <h4 className="text-xs uppercase tracking-wider font-semibold text-[#374151] mb-2">{t.description}</h4>
           <p className="text-sm text-[#111827]">{foreclosure.beschreibung}</p>
         </div>
       )}
 
       {/* Verkehrswert - High Contrast */}
       {foreclosure.verkehrswert && (
-        <div className="bg-[#0052FF] text-white rounded-lg p-5">
+        <div className="bg-[#0052FF] text-white rounded-lg p-4 md:p-5">
           <div className="flex items-center gap-2 text-blue-100 text-xs uppercase tracking-wider mb-2">
             <CurrencyEur size={16} />
-            {UI_TEXT.marketValue}
+            {t.marketValue}
           </div>
-          <div className="text-3xl font-bold font-mono">
+          <div className="text-2xl md:text-3xl font-bold font-mono">
             {foreclosure.verkehrswert}
           </div>
         </div>
@@ -1501,92 +1852,92 @@ function ForeclosureDetail({ foreclosure }) {
       {/* Extended Object Details - Improved Contrast */}
       <Accordion type="single" collapsible defaultValue="object-details" className="w-full">
         <AccordionItem value="object-details" className="border border-[#E5E7EB] rounded-lg bg-white">
-          <AccordionTrigger className="px-4 hover:no-underline hover:bg-[#F9FAFB] rounded-t-lg">
+          <AccordionTrigger className="px-3 md:px-4 hover:no-underline hover:bg-[#F9FAFB] rounded-t-lg">
             <div className="flex items-center gap-2">
               <Info size={18} className="text-[#0052FF]" />
-              <span className="font-semibold text-[#111827]">{UI_TEXT.objectDetails}</span>
+              <span className="font-semibold text-[#111827] text-sm md:text-base">{t.objectDetails}</span>
             </div>
           </AccordionTrigger>
-          <AccordionContent className="px-4 pb-4">
-            <div className="grid grid-cols-2 gap-4 mt-2">
+          <AccordionContent className="px-3 md:px-4 pb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:gap-4 mt-2">
               {objectDetails.livingArea && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <Ruler size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.livingArea}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <Ruler size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.livingArea}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.livingArea}</span>
                 </div>
               )}
               {objectDetails.landArea && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <MapPin size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.landArea}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <MapPin size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.landArea}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.landArea}</span>
                 </div>
               )}
               {objectDetails.rooms && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <BuildingOffice size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.rooms}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <BuildingOffice size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.rooms}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.rooms}</span>
                 </div>
               )}
               {objectDetails.floors && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <Buildings size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.floors}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <Buildings size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.floors}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.floors}</span>
                 </div>
               )}
               {objectDetails.yearBuilt && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <Calendar size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.yearBuilt}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <Calendar size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.yearBuilt}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.yearBuilt}</span>
                 </div>
               )}
               {objectDetails.condition && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <Info size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.condition}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <Info size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.condition}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.condition}</span>
                 </div>
               )}
               {objectDetails.heating && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <House size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.heating}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <House size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.heating}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.heating}</span>
                 </div>
               )}
               {objectDetails.energyClass && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <Tag size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.energyClass}:</span>
-                  <Badge variant="outline" className="ml-1 font-semibold">{objectDetails.energyClass}</Badge>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <Tag size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.energyClass}:</span>
+                  <Badge variant="outline" className="ml-1 font-semibold text-xs">{objectDetails.energyClass}</Badge>
                 </div>
               )}
               {objectDetails.basement && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <House size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.basement}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <House size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.basement}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.basement}</span>
                 </div>
               )}
               {objectDetails.garage && (
-                <div className="flex items-center gap-2 text-sm bg-[#F9FAFB] p-2 rounded">
-                  <House size={16} className="text-[#0052FF]" />
-                  <span className="text-[#374151]">{UI_TEXT.parking}:</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm bg-[#F9FAFB] p-2 rounded">
+                  <House size={14} className="md:w-4 md:h-4 text-[#0052FF] flex-shrink-0" />
+                  <span className="text-[#374151]">{t.parking}:</span>
                   <span className="font-semibold text-[#111827]">{objectDetails.garage}</span>
                 </div>
               )}
             </div>
             
             {objectDetails.features && objectDetails.features.length > 0 && (
-              <div className="mt-4">
-                <span className="text-sm text-[#374151] font-medium">{UI_TEXT.features}:</span>
+              <div className="mt-3 md:mt-4">
+                <span className="text-xs md:text-sm text-[#374151] font-medium">{t.features}:</span>
                 <div className="flex flex-wrap gap-2 mt-2">
                   {objectDetails.features.map((feature, idx) => (
-                    <Badge key={idx} className="bg-[#E0E7FF] text-[#0052FF] border-0 font-medium">
+                    <Badge key={idx} className="bg-[#E0E7FF] text-[#0052FF] border-0 font-medium text-xs">
                       {feature}
                     </Badge>
                   ))}
@@ -1599,35 +1950,35 @@ function ForeclosureDetail({ foreclosure }) {
 
       {/* Documents Section - PDF Links */}
       {documentLinks && (
-        <div className="bg-white p-4 rounded-lg border border-[#E5E7EB]">
+        <div className="bg-white p-3 md:p-4 rounded-lg border border-[#E5E7EB]">
           <h4 className="text-xs uppercase tracking-wider font-semibold text-[#374151] mb-3 flex items-center gap-2">
             <FileText size={16} className="text-[#0052FF]" />
-            {UI_TEXT.documents}
+            {t.documents}
           </h4>
           <div className="grid grid-cols-1 gap-2">
             <DocumentLink
-              icon={<FilePdf size={20} />}
+              icon={<FilePdf size={18} className="md:w-5 md:h-5" />}
               label={documentLinks.gutachten.label}
               href={documentLinks.gutachten.url}
               isPdf={true}
               testId="doc-gutachten"
             />
             <DocumentLink
-              icon={<FilePdf size={20} />}
+              icon={<FilePdf size={18} className="md:w-5 md:h-5" />}
               label={documentLinks.expose.label}
               href={documentLinks.expose.url}
               isPdf={true}
               testId="doc-expose"
             />
             <DocumentLink
-              icon={<Image size={20} />}
+              icon={<Image size={18} className="md:w-5 md:h-5" />}
               label={documentLinks.fotos.label}
               href={documentLinks.fotos.url}
               isPdf={false}
               testId="doc-fotos"
             />
             <DocumentLink
-              icon={<FilePdf size={20} />}
+              icon={<FilePdf size={18} className="md:w-5 md:h-5" />}
               label={documentLinks.gerichtsdokumente.label}
               href={documentLinks.gerichtsdokumente.url}
               isPdf={true}
@@ -1645,7 +1996,7 @@ function ForeclosureDetail({ foreclosure }) {
           data-testid="open-portal-link"
         >
           <LinkIcon size={16} className="mr-2" />
-          {UI_TEXT.openInPortal}
+          {t.openInPortal}
           <CaretRight size={16} className="ml-2" />
         </Button>
       )}
