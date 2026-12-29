@@ -1,0 +1,29 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "foreclosures",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "bundesland_code", "order": "ASCENDING" },
+        { "fieldPath": "termin_iso", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "foreclosures",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "klassifizierung", "order": "ASCENDING" },
+        { "fieldPath": "termin_iso", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "foreclosures",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "termin_iso", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
