@@ -1,64 +1,31 @@
-name: CI Quality Gate (Backend Pytest + Frontend Vite TypeScript)
+﻿name: Redirect GitHub Pages to andsolar.dev
 
 on:
   push:
-    branches:
-      - main
-  pull_request:
     branches:
       - main
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
-  backend-tests:
+  deploy-redirect:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./backend
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Repository auschecken
-        uses: actions/checkout@v4
-
-      - name: Python 3.12 einrichten
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: backend/requirements.txt
-
-      - name: Abhängigkeiten installieren
-        run: pip install -r requirements.txt
-
-      - name: Pytest ausführen
-        run: pytest -v
-
-  frontend-quality-and-build:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./frontend
-    steps:
-      - name: Repository auschecken
-        uses: actions/checkout@v4
-
-      - name: Node.js 22 einrichten
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Abhängigkeiten installieren
-        run: npm ci
-
-      - name: Strikte TypeScript-Typprüfung
-        run: npm run typecheck
-
-      - name: Frontend Unit- und Integrationstests
-        run: npm run test
-
-      - name: Produktions-Bundle bauen
-        run: npm run build
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4
