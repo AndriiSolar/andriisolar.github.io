@@ -1,157 +1,119 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-    --background: #FFFFFF;
-    --surface-primary: #F9FAFB;
-    --surface-secondary: #F3F4F6;
-    --border: #E5E7EB;
-    --border-strong: #D1D5DB;
-    --primary: #0052FF;
-    --primary-hover: #0040CC;
-    --primary-muted: #E0E7FF;
-    --text-main: #111827;
-    --text-muted: #6B7280;
-    --accent-warning: #F59E0B;
-    --accent-danger: #DC2626;
-    --accent-success: #10B981;
-    --blueprint-blue: #0F172A;
+  --surface-bg: #f8fafc;
+  --surface-card: #ffffff;
+  --border-subtle: #e2e8f0;
+  --brand-primary: #0052ff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
 }
 
 body {
-    margin: 0;
-    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    background-color: var(--background);
-    color: var(--text-main);
+  margin: 0;
+  font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
 }
 
-code, .font-mono {
-    font-family: 'IBM Plex Mono', source-code-pro, Menlo, Monaco, Consolas, monospace;
-}
-
-@layer base {
-    :root {
-        --background: 0 0% 100%;
-        --foreground: 220 13% 9%;
-        --card: 0 0% 100%;
-        --card-foreground: 220 13% 9%;
-        --popover: 0 0% 100%;
-        --popover-foreground: 220 13% 9%;
-        --primary: 221 100% 50%;
-        --primary-foreground: 0 0% 100%;
-        --secondary: 220 14% 96%;
-        --secondary-foreground: 220 13% 9%;
-        --muted: 220 14% 96%;
-        --muted-foreground: 220 9% 46%;
-        --accent: 220 14% 96%;
-        --accent-foreground: 220 13% 9%;
-        --destructive: 0 84% 60%;
-        --destructive-foreground: 0 0% 100%;
-        --border: 220 13% 91%;
-        --input: 220 13% 91%;
-        --ring: 221 100% 50%;
-        --radius: 0.375rem;
-    }
-}
-
-@layer base {
-    * {
-        @apply border-border;
-    }
-    body {
-        @apply bg-background text-foreground;
-    }
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-::-webkit-scrollbar-track {
-    background: var(--surface-primary);
-}
-
-::-webkit-scrollbar-thumb {
-    background: var(--border-strong);
-    border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
-}
-
-/* Table styles */
-.data-table th {
-    font-weight: 600;
-    text-transform: uppercase;
-    font-size: 0.75rem;
-    letter-spacing: 0.05em;
-    color: var(--text-muted);
-}
-
-.data-table tr:nth-child(even) {
-    background-color: var(--surface-primary);
-}
-
-.data-table tr:hover {
-    background-color: var(--surface-secondary);
-}
-
-/* Loading skeleton animation */
-@keyframes shimmer {
-    0% {
-        background-position: -200px 0;
-    }
-    100% {
-        background-position: calc(200px + 100%) 0;
-    }
-}
-
-.skeleton {
-    animation: shimmer 1.5s ease-in-out infinite;
-    background: linear-gradient(90deg, var(--surface-primary) 0px, var(--surface-secondary) 40px, var(--surface-primary) 80px);
-    background-size: 200px 100%;
-}
-
-/* Loading bar */
-.loading-bar {
-    height: 2px;
-    background: linear-gradient(90deg, var(--primary) 0%, var(--primary-muted) 50%, var(--primary) 100%);
-    background-size: 200% 100%;
-    animation: loading 1.5s ease-in-out infinite;
-}
-
-@keyframes loading {
-    0% {
-        background-position: 200% 0;
-    }
-    100% {
-        background-position: -200% 0;
-    }
-}
-
-/* Transitions */
-.transition-colors {
-    transition-property: color, background-color, border-color;
-    transition-duration: 150ms;
-    transition-timing-function: ease-in-out;
-}
-
-/* Focus styles */
 *:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
 }
 
-/* Selection */
-::selection {
-    background-color: var(--primary-muted);
-    color: var(--text-main);
+/* Native <dialog> Best Practices (Modern Web Guidance: Scroll-Containment ohne body overflow:hidden) */
+dialog:modal {
+  overscroll-behavior: contain;
+  max-height: min(90dvh, 880px);
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Responsive Data Table mit Container Queries & Sticky Headers (Modern Web Guidance) */
+.zvg-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+}
+
+.zvg-data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.zvg-data-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: #f1f5f9;
+}
+
+.zvg-data-table th,
+.zvg-data-table td {
+  padding: 0.75rem 1rem;
+  border-block-end: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.zvg-data-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #ffffff;
+  font-weight: 600;
+}
+
+.zvg-data-table tbody tr:hover td,
+.zvg-data-table tbody tr:hover th {
+  background-color: #f8fafc;
+}
+
+@container (width < 720px) {
+  .zvg-data-table,
+  .zvg-data-table thead,
+  .zvg-data-table tbody,
+  .zvg-data-table tr,
+  .zvg-data-table th,
+  .zvg-data-table td {
+    display: block;
+  }
+
+  .zvg-data-table thead {
+    display: none;
+  }
+
+  .zvg-data-table tbody tr {
+    margin: 0.75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .zvg-data-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    background: #eff6ff;
+    border-block-end: 1px solid #dbeafe;
+  }
+
+  .zvg-data-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
 }
