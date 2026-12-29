@@ -13,13 +13,14 @@ from app.domain.models import (
     ForeclosureRecord,
     StatisticsResponse,
     SystemSettings,
+    UserProfileRecord,
 )
 
 TOKEN_SPLIT_RE = re.compile(r"[^\wÄÖÜäöüß]+", re.UNICODE)
 
 
 def build_search_tokens(*fields: Optional[str]) -> list[str]:
-    """Zerlegt relevante Textfelder in normalisierte Such-Tokens (für schnelle Firestore- & RAM-Suche)."""
+    """Zerlegt relevante Textfelder in normalisierte Such-Tokens."""
     tokens: set[str] = set()
     for field in fields:
         if not field:
@@ -43,7 +44,6 @@ def matches_filter(record: ForeclosureRecord, params: ForeclosureFilterParams) -
     if params.status and record.status != params.status:
         return False
 
-    # Chronologischer Datumsbereichsfilter über ISO-Datum (YYYY-MM-DD)
     record_date = record.termin_iso[:10] if record.termin_iso and len(record.termin_iso) >= 10 else None
     if params.date_from:
         if not record_date or record_date < params.date_from:
@@ -52,7 +52,6 @@ def matches_filter(record: ForeclosureRecord, params: ForeclosureFilterParams) -
         if not record_date or record_date > params.date_to:
             return False
 
-    # Exakter Preisfilter in Cent (Einträge ohne Preis werden bei aktivem Preisfilter ausgeschlossen)
     if params.price_min_eur is not None or params.price_max_eur is not None:
         if record.verkehrswert_cents is None:
             return False
@@ -61,7 +60,6 @@ def matches_filter(record: ForeclosureRecord, params: ForeclosureFilterParams) -
         if params.price_max_eur is not None and record.verkehrswert_cents > params.price_max_eur * 100:
             return False
 
-    # Sichere Teilwort-Suche ohne Regex-Backtracking (kein ReDoS möglich)
     if params.search:
         needle_terms = [
             term.strip().lower()
@@ -124,7 +122,7 @@ def sort_and_paginate(
 
 
 class DataRepository(ABC):
-    """Abstrakte Datenzugriffsschicht (ermöglicht nahtlosen Wechsel zwischen Memory, Firestore & SQL)."""
+    """Abstrakte Datenzugriffsschicht für Termine, Nutzerprofile, Favoriten und Einstellungen."""
 
     @abstractmethod
     async def list_foreclosures(
@@ -134,28 +132,25 @@ class DataRepository(ABC):
 
     @abstractmethod
     async def get_foreclosure_by_id(self, foreclosure_id: str) -> Optional[ForeclosureRecord]:
-        """Sucht einen einzelnen Termin anhand seiner internen UUID."""
+        """Sucht einen einzelnen Termin anhand seiner ID."""
 
     @abstractmethod
     async def upsert_foreclosures_batch(
         self, incoming: list[ForeclosureRecord]
     ) -> tuple[int, int]:
-        """
-        Führt einen Batch-Upsert anhand des natürlichen Schlüssels (land_abk + zvg_id) durch.
-        Gibt `(new_count, updated_count)` zurück.
-        """
+        """Führt einen Batch-Upsert anhand `(land_abk, zvg_id)` durch."""
 
     @abstractmethod
     async def clear_all_foreclosures(self) -> int:
-        """Löscht alle Termine (ausschließlich für Global-Admin) und gibt die Anzahl zurück."""
+        """Löscht alle Termine (nur Global-Admin)."""
 
     @abstractmethod
     async def get_statistics(self) -> StatisticsResponse:
-        """Berechnet aggregierte Statistiken über alle gespeicherten Termine."""
+        """Berechnet aggregierte Statistiken."""
 
     @abstractmethod
     async def list_classification_rules(self) -> list[ClassificationRule]:
-        """Liefert alle Klassifizierungsregeln (initialisiert Standardregeln falls leer)."""
+        """Liefert alle Klassifizierungsregeln."""
 
     @abstractmethod
     async def save_classification_rule(self, rule: ClassificationRule) -> ClassificationRule:
@@ -163,7 +158,7 @@ class DataRepository(ABC):
 
     @abstractmethod
     async def delete_classification_rule(self, rule_id: str) -> bool:
-        """Löscht eine Klassifizierungsregel anhand ihrer ID."""
+        """Löscht eine Klassifizierungsregel."""
 
     @abstractmethod
     async def get_settings(self) -> SystemSettings:
@@ -179,11 +174,11 @@ class DataRepository(ABC):
 
     @abstractmethod
     async def add_notification(self, notification: AppNotification) -> AppNotification:
-        """Fügt eine neue Systembenachrichtigung hinzu."""
+        """Fügt eine Systembenachrichtigung hinzu."""
 
     @abstractmethod
     async def mark_notification_read(self, notification_id: str) -> bool:
-        """Markiert eine einzelne Benachrichtigung als gelesen."""
+        """Markiert eine Benachrichtigung als gelesen."""
 
     @abstractmethod
     async def mark_all_notifications_read(self) -> int:
@@ -191,7 +186,7 @@ class DataRepository(ABC):
 
     @abstractmethod
     async def clear_notifications(self) -> int:
-        """Löscht alle Systembenachrichtigungen."""
+        """Löscht alle Benachrichtigungen."""
 
     @abstractmethod
     async def list_favorites(self, user_uid: str) -> list[FavoriteItem]:
@@ -199,8 +194,38 @@ class DataRepository(ABC):
 
     @abstractmethod
     async def add_favorite(self, favorite: FavoriteItem) -> FavoriteItem:
-        """Speichert einen Favoriten für einen Nutzer (idempotent pro Termin)."""
+        """Speichert einen Favoriten für einen Nutzer."""
 
     @abstractmethod
     async def remove_favorite(self, user_uid: str, foreclosure_id: str) -> bool:
         """Entfernt einen Termin aus den Favoriten eines Nutzers."""
+
+    @abstractmethod
+    async def get_user_profile(self, uid: str) -> Optional[UserProfileRecord]:
+        """Liest das Nutzerprofil anhand der Firebase UID."""
+
+    @abstractmethod
+    async def upsert_user_profile(self, profile: UserProfileRecord) -> UserProfileRecord:
+        """Speichert oder aktualisiert ein Nutzerprofil."""
+
+    @abstractmethod
+    async def find_user_by_telegram_token(self, token: str) -> Optional[UserProfileRecord]:
+        """Sucht ein Nutzerprofil anhand eines ausstehenden Telegram-Verifizierungs-Tokens."""
+
+    @abstractmethod
+    async def find_user_by_stripe_customer(self, customer_id: str) -> Optional[UserProfileRecord]:
+        """Sucht ein Nutzerprofil anhand der Stripe Customer ID."""
+
+    @abstractmethod
+    async def is_card_fingerprint_used(
+        self, fingerprint: str, exclude_uid: Optional[str] = None
+    ) -> bool:
+        """Prüft, ob dieser Karten-Fingerprint bereits für einen kostenlosen Trial genutzt wurde."""
+
+    @abstractmethod
+    async def record_used_card_fingerprint(self, fingerprint: str, uid: str) -> None:
+        """Hinterlegt einen Karten-Fingerprint dauerhaft gegen Mehrfach-Trials."""
+
+    @abstractmethod
+    async def list_users(self, limit: int = 100) -> list[UserProfileRecord]:
+        """Liefert registrierte Nutzerprofile für das Global-Admin-Dashboard."""

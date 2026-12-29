@@ -1,4 +1,4 @@
-"""Domänenmodelle und API-DTOs mit strikter Trennung zwischen Gast-Vorschau und Vollzugriff."""
+"""Domänenmodelle und API-DTOs für Termine, Nutzerprofile, Telegram-Verifizierung und Stripe-Abos."""
 
 from datetime import datetime, timezone
 import re
@@ -7,10 +7,15 @@ from typing import Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.core.constants import BUNDESLAENDER
-from app.core.security import UserRole, UserTier
 
+UserTier = Literal["guest", "trial_pro", "pro", "investor_plus"]
+UserRole = Literal["user", "global_admin"]
+SubscriptionStatus = Literal["none", "trialing", "active", "canceled", "past_due"]
+BillingMode = Literal["stripe_live", "sandbox_simulation"]
 AttachmentCategory = Literal["bekanntmachung", "gutachten", "expose", "fotos", "sonstiges"]
 ForeclosureStatus = Literal["scheduled", "cancelled", "rescheduled"]
+
+E164_PHONE_RE = re.compile(r"^\+?[0-9\s\-()]{7,22}$")
 
 
 def utc_now_iso() -> str:
@@ -103,12 +108,7 @@ class ForeclosureRecord(BaseModel):
 
 
 class ForeclosurePublicTeaser(BaseModel):
-    """
-    Maskierte Vorschau für unregistrierte Gäste (Stufe 1: Gast).
-
-    Enthält bewusst KEINE exakte Straße/Hausnummer, KEIN vollständiges Aktenzeichen,
-    KEIN Amtsgericht, KEINE Uhrzeit und KEINE Dokumenten-file_ids.
-    """
+    """Maskierte Vorschau für unregistrierte Gäste (Stufe 1: Gast)."""
 
     id: str
     bundesland: str
@@ -193,6 +193,94 @@ class PaginatedForeclosuresResponse(BaseModel):
     total_pages: int
     viewer_tier: UserTier
     viewer_role: UserRole
+
+
+class UserProfileRecord(BaseModel):
+    """Persistentes Nutzerprofil für Multi-User-Auth, Telegram-Verifizierung und Stripe-Abos."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    uid: str
+    email: Optional[str] = None
+    display_name: Optional[str] = None
+    phone_number: Optional[str] = None
+    phone_verified: bool = False
+    telegram_chat_id: Optional[str] = None
+    telegram_verify_token: Optional[str] = None
+    role: UserRole = "user"
+    tier: UserTier = "guest"
+    subscription_status: SubscriptionStatus = "none"
+    trial_used: bool = False
+    trial_ends_at: Optional[str] = None
+    stripe_customer_id: Optional[str] = None
+    stripe_subscription_id: Optional[str] = None
+    stripe_card_fingerprint: Optional[str] = None
+    billing_mode: BillingMode = "sandbox_simulation"
+    language: Literal["uk", "de"] = "uk"
+    created_at: str = Field(default_factory=utc_now_iso)
+    updated_at: str = Field(default_factory=utc_now_iso)
+
+
+class UserProfileUpdateRequest(BaseModel):
+    """Eingabe-DTO zur Aktualisierung der Kontaktdaten durch den angemeldeten Nutzer."""
+
+    display_name: Optional[str] = Field(default=None, max_length=100)
+    phone_number: Optional[str] = Field(default=None, max_length=25)
+    language: Optional[Literal["uk", "de"]] = None
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_phone(cls, value: Optional[str]) -> Optional[str]:
+        """Validiert das Rufnummernformat (z. B. +49 170 1234567)."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not E164_PHONE_RE.match(cleaned):
+            raise ValueError("Bitte geben Sie eine gültige Mobilfunknummer mit Ländervorwahl an.")
+        return cleaned
+
+
+class TelegramVerificationInitResponse(BaseModel):
+    """Antwort mit Einmal-Token und Deep-Link zum kostenlosen Telegram-Verifizierungsbot."""
+
+    token: str
+    bot_username: str
+    deep_link_url: str
+    sandbox_available: bool
+
+
+class CheckoutSessionRequest(BaseModel):
+    """Anfrage zum Start des 30-Tage-0-€-Trials bzw. Tarif-Upgrades."""
+
+    target_tier: Literal["pro", "investor_plus"] = "pro"
+    success_url: Optional[str] = None
+    cancel_url: Optional[str] = None
+    card_fingerprint_hint: Optional[str] = Field(
+        default=None,
+        max_length=64,
+        description="Optionaler Test-Fingerprint für Sandbox-Prüfung gegen Mehrfach-Trials",
+    )
+
+
+class CheckoutSessionResponse(BaseModel):
+    """Ergebnis des Checkout-Starts (Stripe-Redirect oder Sandbox-Freischaltung)."""
+
+    mode: Literal["stripe_redirect", "sandbox_activated"]
+    checkout_url: Optional[str] = None
+    profile: UserProfileRecord
+    trial_granted: bool
+    message: str
+
+
+class CustomerPortalResponse(BaseModel):
+    """Ergebnis für das Stripe-Kundenportal bzw. die §-312k-BGB-1-Klick-Kündigung."""
+
+    mode: Literal["stripe_portal", "sandbox_canceled"]
+    portal_url: Optional[str] = None
+    profile: UserProfileRecord
+    message: str
 
 
 class ClassificationRule(BaseModel):

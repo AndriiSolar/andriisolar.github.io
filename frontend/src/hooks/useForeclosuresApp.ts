@@ -1,15 +1,17 @@
 /**
- * Zentraler Geschäftslogik-Hook (strikt getrennt von den präsentationalen UI-Komponenten).
+ * Zentraler Geschäftslogik-Hook für Phase 2:
+ * Verbindet echtes Firebase Authentication mit Firestore-Profil, Telegram-Verifizierung und Stripe-Billing.
  */
 
 import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "../api/client";
+import { logoutFirebase, observeAuthToken } from "../lib/firebase";
 import type {
   ActiveSection,
   AppNotification,
+  AuthSessionContext,
   BundeslandOption,
   ClassificationRule,
-  DemoSessionContext,
   FavoriteItem,
   ForeclosureFilters,
   ForeclosureListItem,
@@ -19,6 +21,8 @@ import type {
   StatisticsResponse,
   SubscriptionPlanInfo,
   SystemSettings,
+  TelegramVerificationInitResponse,
+  UserProfileRecord,
   UserTier,
 } from "../types/api";
 import { isMaskedTeaser } from "../types/api";
@@ -37,10 +41,17 @@ export const INITIAL_FILTERS: ForeclosureFilters = {
 };
 
 export function useForeclosuresApp() {
-  const [session, setSession] = useState<DemoSessionContext>({
+  const [session, setSession] = useState<AuthSessionContext>({
+    idToken: null,
     tier: "guest",
     role: "user",
+    authenticated: false,
+    email: null,
   });
+  const [userProfile, setUserProfile] = useState<UserProfileRecord | null>(null);
+  const [telegramVerification, setTelegramVerification] =
+    useState<TelegramVerificationInitResponse | null>(null);
+
   const [activeSection, setActiveSection] = useState<ActiveSection>("dashboard");
   const [activeLegalTopic, setActiveLegalTopic] = useState<LegalTopic>("impressum");
 
@@ -56,6 +67,7 @@ export function useForeclosuresApp() {
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [adminSettings, setAdminSettings] = useState<SystemSettings | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [adminUsers, setAdminUsers] = useState<UserProfileRecord[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [scraping, setScraping] = useState<boolean>(false);
@@ -73,6 +85,50 @@ export function useForeclosuresApp() {
     session.tier === "trial_pro" ||
     session.tier === "pro" ||
     session.tier === "investor_plus";
+
+  // Synchronisiert Firebase Auth State mit dem Firestore-Nutzerprofil
+  const refreshProfileWithToken = useCallback(async (token: string) => {
+    const tempSession: AuthSessionContext = {
+      idToken: token,
+      tier: "guest",
+      role: "user",
+      authenticated: true,
+      email: null,
+    };
+    try {
+      const profile = await apiClient.getMyProfile(tempSession);
+      setUserProfile(profile);
+      setSession({
+        idToken: token,
+        tier: profile.role === "global_admin" ? "investor_plus" : profile.tier,
+        role: profile.role,
+        authenticated: true,
+        email: profile.email,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Profil konnte nicht geladen werden";
+      setBannerMessage({ type: "error", text: msg });
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = observeAuthToken(({ user, token }) => {
+      if (!user || !token) {
+        setUserProfile(null);
+        setTelegramVerification(null);
+        setSession({
+          idToken: null,
+          tier: "guest",
+          role: "user",
+          authenticated: false,
+          email: null,
+        });
+        return;
+      }
+      void refreshProfileWithToken(token);
+    });
+    return unsubscribe;
+  }, [refreshProfileWithToken]);
 
   const loadForeclosures = useCallback(async () => {
     setLoading(true);
@@ -126,17 +182,20 @@ export function useForeclosuresApp() {
     if (session.role !== "global_admin") {
       setAdminSettings(null);
       setNotifications([]);
+      setAdminUsers([]);
       return;
     }
     try {
-      const [settingsData, notifData] = await Promise.all([
+      const [settingsData, notifData, usersData] = await Promise.all([
         apiClient.getAdminSettings(session),
         apiClient.getAdminNotifications(session),
+        apiClient.getAdminUsers(session),
       ]);
       setAdminSettings(settingsData);
       setNotifications(notifData);
+      setAdminUsers(usersData);
     } catch {
-      // Ignorieren falls Rolle nicht berechtigt
+      // Ignorieren falls nicht berechtigt
     }
   }, [session]);
 
@@ -209,22 +268,79 @@ export function useForeclosuresApp() {
     [favorites, hasSubscriberAccess, session]
   );
 
-  const activateSandboxSubscription = useCallback((tier: UserTier) => {
-    setSession({ tier, role: "user" });
-    setOnboardingOpen(false);
+  const savePhoneAndInitTelegram = useCallback(
+    async (phoneNumber: string) => {
+      const updated = await apiClient.updateMyProfile({ phone_number: phoneNumber }, session);
+      setUserProfile(updated);
+      const tgInfo = await apiClient.initTelegramVerification(session);
+      setTelegramVerification(tgInfo);
+      return tgInfo;
+    },
+    [session]
+  );
+
+  const confirmTelegramInSandbox = useCallback(async () => {
+    const updated = await apiClient.confirmTelegramSandbox(session);
+    setUserProfile(updated);
     setBannerMessage({
       type: "success",
-      text: `30-Tage-Testzugang (${tier === "investor_plus" ? "Investor+ KI" : "Pro"}) im Sandbox-Modus aktiviert.`,
+      text: "Mobilfunknummer erfolgreich verifiziert.",
     });
-  }, []);
+  }, [session]);
 
-  const cancelSandboxSubscription = useCallback(() => {
-    setSession({ tier: "guest", role: "user" });
+  const startTrialOrUpgradeCheckout = useCallback(
+    async (tier: "pro" | "investor_plus") => {
+      try {
+        const res = await apiClient.startBillingCheckout(tier, session);
+        if (res.mode === "stripe_redirect" && res.checkout_url) {
+          window.location.assign(res.checkout_url);
+          return;
+        }
+        setUserProfile(res.profile);
+        setSession((prev) => ({
+          ...prev,
+          tier: res.profile.role === "global_admin" ? "investor_plus" : res.profile.tier,
+          role: res.profile.role,
+        }));
+        setOnboardingOpen(false);
+        setBannerMessage({ type: "success", text: res.message });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Checkout fehlgeschlagen";
+        setBannerMessage({ type: "error", text: msg });
+      }
+    },
+    [session]
+  );
+
+  const cancelOrOpenBillingPortal = useCallback(async () => {
+    if (!session.authenticated) {
+      setOnboardingOpen(true);
+      return;
+    }
+    try {
+      const res = await apiClient.openBillingPortalOrCancel(session);
+      if (res.mode === "stripe_portal" && res.portal_url) {
+        window.location.assign(res.portal_url);
+        return;
+      }
+      setUserProfile(res.profile);
+      setSession((prev) => ({
+        ...prev,
+        tier: res.profile.role === "global_admin" ? "investor_plus" : res.profile.tier,
+      }));
+      setSelectedDetail(null);
+      setBannerMessage({ type: "info", text: res.message });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Kündigungsaufruf fehlgeschlagen";
+      setBannerMessage({ type: "error", text: msg });
+    }
+  }, [session]);
+
+  const handleLogout = useCallback(async () => {
+    await logoutFirebase();
     setSelectedDetail(null);
-    setBannerMessage({
-      type: "info",
-      text: "Abonnement gemäß § 312k BGB mit 1 Klick beendet — Ansicht auf Gast-Vorschau zurückgesetzt.",
-    });
+    setActiveSection("dashboard");
+    setBannerMessage({ type: "info", text: "Erfolgreich abgemeldet." });
   }, []);
 
   const triggerLiveScrape = useCallback(async () => {
@@ -271,6 +387,8 @@ export function useForeclosuresApp() {
   return {
     session,
     setSession,
+    userProfile,
+    telegramVerification,
     hasSubscriberAccess,
     activeSection,
     setActiveSection,
@@ -290,6 +408,7 @@ export function useForeclosuresApp() {
     favorites,
     adminSettings,
     notifications,
+    adminUsers,
     loading,
     scraping,
     bannerMessage,
@@ -298,13 +417,18 @@ export function useForeclosuresApp() {
     closeDetail: () => setSelectedDetail(null),
     handleInspectItem,
     toggleFavorite,
+    openPdfDocument: (foreclosureId: string, fileId: string) =>
+      apiClient.openDocumentInNewTab(foreclosureId, fileId, session),
     downloadIcs: (id: string) => apiClient.downloadSingleIcs(id, session),
     onboardingOpen,
     setOnboardingOpen,
     onboardingTargetTier,
     setOnboardingTargetTier,
-    activateSandboxSubscription,
-    cancelSandboxSubscription,
+    savePhoneAndInitTelegram,
+    confirmTelegramInSandbox,
+    startTrialOrUpgradeCheckout,
+    cancelOrOpenBillingPortal,
+    handleLogout,
     triggerLiveScrape,
     saveAdminSettings,
   };

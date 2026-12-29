@@ -1,4 +1,20 @@
 {
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "ZVG Portal SaaS",
+        "supportEmail": "andsolarfclub@gmail.com",
+        "authorizedRedirectUris": [
+          "https://andsolar.dev/__/auth/handler",
+          "https://zvg-portal-saas.web.app/__/auth/handler",
+          "https://zvg-portal-saas.firebaseapp.com/__/auth/handler",
+          "http://localhost:5173"
+        ]
+      }
+    }
+  },
   "hosting": {
     "public": "frontend/dist",
     "ignore": [
@@ -20,7 +36,7 @@
           },
           {
             "key": "X-Frame-Options",
-            "value": "DENY"
+            "value": "SAMEORIGIN"
           },
           {
             "key": "Referrer-Policy",
@@ -32,7 +48,7 @@
           },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://api.stripe.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com"
+            "value": "default-src 'self'; script-src 'self' https://apis.google.com https://js.stripe.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; frame-src 'self' https://zvg-portal-saas.firebaseapp.com https://zvg-portal-saas.web.app https://andsolar.dev https://accounts.google.com https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://api.stripe.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://checkout.stripe.com"
           }
         ]
       },

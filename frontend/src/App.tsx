@@ -1,5 +1,5 @@
 /**
- * Wurzelkomponente des ZVG Portal Multi-User-SaaS Frontends.
+ * Wurzelkomponente des ZVG Portal Multi-User-SaaS Frontends (andsolar.dev).
  */
 
 import { Star, X } from "lucide-react";
@@ -31,6 +31,7 @@ function AppShell() {
           app.setOnboardingTargetTier("pro");
           app.setOnboardingOpen(true);
         }}
+        onLogout={() => void app.handleLogout()}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
@@ -136,7 +137,7 @@ function AppShell() {
               app.setOnboardingTargetTier(tier);
               app.setOnboardingOpen(true);
             }}
-            onCancelSubscription={app.cancelSandboxSubscription}
+            onCancelSubscription={() => void app.cancelOrOpenBillingPortal()}
           />
         )}
 
@@ -144,6 +145,7 @@ function AppShell() {
           <AdminSection
             settings={app.adminSettings}
             notifications={app.notifications}
+            users={app.adminUsers}
             scraping={app.scraping}
             onTriggerScrape={() => void app.triggerLiveScrape()}
             onSaveSettings={(updates) => void app.saveAdminSettings(updates)}
@@ -154,7 +156,7 @@ function AppShell() {
           <LegalPagesSection
             topic={app.activeLegalTopic}
             onSelectTopic={app.openLegalPage}
-            onCancelSubscription={app.cancelSandboxSubscription}
+            onCancelSubscription={() => void app.cancelOrOpenBillingPortal()}
           />
         )}
       </main>
@@ -162,7 +164,7 @@ function AppShell() {
       <FooterBar
         hasSubscriberAccess={app.hasSubscriberAccess}
         onOpenLegal={app.openLegalPage}
-        onCancelSubscription={app.cancelSandboxSubscription}
+        onCancelSubscription={() => void app.cancelOrOpenBillingPortal()}
       />
 
       <ForeclosureDetailDialog
@@ -170,6 +172,7 @@ function AppShell() {
         session={app.session}
         favorites={app.favorites}
         onClose={app.closeDetail}
+        onOpenPdf={(id, fileId) => void app.openPdfDocument(id, fileId)}
         onToggleFavorite={(id, archive) => void app.toggleFavorite(id, archive)}
         onDownloadIcs={(id) => void app.downloadIcs(id)}
         onUpgradeInvestorPlus={() => {
@@ -182,8 +185,13 @@ function AppShell() {
       <TrialOnboardingDialog
         open={app.onboardingOpen}
         targetTier={app.onboardingTargetTier}
+        authenticated={app.session.authenticated}
+        userProfile={app.userProfile}
+        telegramVerification={app.telegramVerification}
         onClose={() => app.setOnboardingOpen(false)}
-        onActivateSandbox={app.activateSandboxSubscription}
+        onSavePhoneAndInitTelegram={app.savePhoneAndInitTelegram}
+        onConfirmTelegramSandbox={app.confirmTelegramInSandbox}
+        onStartCheckout={app.startTrialOrUpgradeCheckout}
       />
     </div>
   );

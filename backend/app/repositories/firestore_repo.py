@@ -13,6 +13,7 @@ from app.domain.models import (
     ForeclosureRecord,
     StatisticsResponse,
     SystemSettings,
+    UserProfileRecord,
     utc_now_iso,
 )
 from app.repositories.base import DataRepository, build_search_tokens, sort_and_paginate
@@ -21,13 +22,7 @@ FIRESTORE_BATCH_LIMIT = 450
 
 
 class FirestoreRepository(DataRepository):
-    """
-    Produktions-Adapter für Google Cloud Firestore (Native Mode in `europe-west3`).
-
-    Nutzt deterministische Dokument-IDs (`{land_abk}_{zvg_id}`) für konfliktfreie Upserts
-    sowie einen serverseitigen TTL-Cache, damit tausende Nutzerfilter-Abfragen das tägliche
-    Firestore-Freikontingent (50.000 Reads/Tag) kaum belasten.
-    """
+    """Produktions-Adapter für Google Cloud Firestore (Native Mode in `europe-west3`)."""
 
     def __init__(
         self,
@@ -38,9 +33,9 @@ class FirestoreRepository(DataRepository):
         self._client = firestore.AsyncClient(project=project_id, database=database)
         self._cache: TTLCache[list[ForeclosureRecord]] = TTLCache(ttl_seconds=cache_ttl_seconds)
         self._meta_cache: TTLCache[Optional[str]] = TTLCache(ttl_seconds=cache_ttl_seconds)
+        self._user_cache: TTLCache[UserProfileRecord] = TTLCache(ttl_seconds=60)
 
     async def _load_all_cached(self) -> list[ForeclosureRecord]:
-        """Lädt den aktiven Terminbestand aus dem RAM-Cache oder einmalig aus Firestore."""
         cached = self._cache.get("all_foreclosures")
         if cached is not None:
             return cached
@@ -57,12 +52,10 @@ class FirestoreRepository(DataRepository):
     async def list_foreclosures(
         self, params: ForeclosureFilterParams
     ) -> tuple[list[ForeclosureRecord], int, int]:
-        """Filtert, sortiert und paginiert Termine über den schnellen RAM-Index."""
         records = await self._load_all_cached()
         return sort_and_paginate(records, params)
 
     async def get_foreclosure_by_id(self, foreclosure_id: str) -> Optional[ForeclosureRecord]:
-        """Liest einen einzelnen Termin bevorzugt aus dem Cache oder direkt aus Firestore."""
         cached = self._cache.get("all_foreclosures")
         if cached is not None:
             for item in cached:
@@ -78,7 +71,6 @@ class FirestoreRepository(DataRepository):
     async def upsert_foreclosures_batch(
         self, incoming: list[ForeclosureRecord]
     ) -> tuple[int, int]:
-        """Schreibt Termine gebündelt via Firestore `AsyncWriteBatch` (maximal 450 pro Batch)."""
         if not incoming:
             return 0, 0
 
@@ -152,7 +144,6 @@ class FirestoreRepository(DataRepository):
         return new_count, updated_count
 
     async def clear_all_foreclosures(self) -> int:
-        """Löscht alle Termin-Dokumente in sicheren Batches."""
         docs = [doc async for doc in self._client.collection("foreclosures").stream()]
         for idx in range(0, len(docs), FIRESTORE_BATCH_LIMIT):
             batch = self._client.batch()
@@ -163,7 +154,6 @@ class FirestoreRepository(DataRepository):
         return len(docs)
 
     async def get_statistics(self) -> StatisticsResponse:
-        """Berechnet Dashboard-Statistiken direkt über den gecachten Bestand (0 Extra-Reads)."""
         records = await self._load_all_cached()
         by_class: dict[str, int] = {}
         by_state: dict[str, int] = {}
@@ -195,7 +185,6 @@ class FirestoreRepository(DataRepository):
         )
 
     async def list_classification_rules(self) -> list[ClassificationRule]:
-        """Lädt Klassifizierungsregeln aus Firestore oder legt Standardregeln an."""
         rules: list[ClassificationRule] = []
         async for doc in self._client.collection("classification_rules").stream():
             data = doc.to_dict()
@@ -215,14 +204,12 @@ class FirestoreRepository(DataRepository):
         return rules
 
     async def save_classification_rule(self, rule: ClassificationRule) -> ClassificationRule:
-        """Speichert eine Klassifizierungsregel in Firestore."""
         await self._client.collection("classification_rules").document(rule.id).set(
             rule.model_dump()
         )
         return rule
 
     async def delete_classification_rule(self, rule_id: str) -> bool:
-        """Löscht eine Klassifizierungsregel in Firestore."""
         ref = self._client.collection("classification_rules").document(rule_id)
         snap = await ref.get()
         if not snap.exists:
@@ -231,7 +218,6 @@ class FirestoreRepository(DataRepository):
         return True
 
     async def get_settings(self) -> SystemSettings:
-        """Lädt die Systemeinstellungen aus Firestore."""
         ref = self._client.collection("settings").document("global")
         snap = await ref.get()
         if not snap.exists or not snap.to_dict():
@@ -241,13 +227,11 @@ class FirestoreRepository(DataRepository):
         return SystemSettings.model_validate(snap.to_dict())
 
     async def update_settings(self, settings: SystemSettings) -> SystemSettings:
-        """Speichert die Systemeinstellungen in Firestore."""
         updated = settings.model_copy(update={"updated_at": utc_now_iso()})
         await self._client.collection("settings").document("global").set(updated.model_dump())
         return updated
 
     async def list_notifications(self, limit: int = 50) -> list[AppNotification]:
-        """Lädt die letzten Systembenachrichtigungen."""
         query = (
             self._client.collection("notifications")
             .order_by("created_at", direction=firestore.Query.DESCENDING)
@@ -261,14 +245,12 @@ class FirestoreRepository(DataRepository):
         return items
 
     async def add_notification(self, notification: AppNotification) -> AppNotification:
-        """Speichert eine neue Systembenachrichtigung."""
         await self._client.collection("notifications").document(notification.id).set(
             notification.model_dump()
         )
         return notification
 
     async def mark_notification_read(self, notification_id: str) -> bool:
-        """Markiert eine Benachrichtigung als gelesen."""
         ref = self._client.collection("notifications").document(notification_id)
         snap = await ref.get()
         if not snap.exists:
@@ -277,7 +259,6 @@ class FirestoreRepository(DataRepository):
         return True
 
     async def mark_all_notifications_read(self) -> int:
-        """Markiert alle ungelesenen Benachrichtigungen als gelesen."""
         query = self._client.collection("notifications").where("read", "==", False)
         docs = [doc async for doc in query.stream()]
         for idx in range(0, len(docs), FIRESTORE_BATCH_LIMIT):
@@ -288,7 +269,6 @@ class FirestoreRepository(DataRepository):
         return len(docs)
 
     async def clear_notifications(self) -> int:
-        """Löscht alle Benachrichtigungen."""
         docs = [doc async for doc in self._client.collection("notifications").stream()]
         for idx in range(0, len(docs), FIRESTORE_BATCH_LIMIT):
             batch = self._client.batch()
@@ -298,7 +278,6 @@ class FirestoreRepository(DataRepository):
         return len(docs)
 
     async def list_favorites(self, user_uid: str) -> list[FavoriteItem]:
-        """Lädt alle Favoriten eines Nutzers."""
         query = self._client.collection("favorites").where("user_uid", "==", user_uid)
         items: list[FavoriteItem] = []
         async for doc in query.stream():
@@ -309,14 +288,12 @@ class FirestoreRepository(DataRepository):
         return items
 
     async def add_favorite(self, favorite: FavoriteItem) -> FavoriteItem:
-        """Speichert einen Favoriten deterministisch unter `{user_uid}_{foreclosure_id}`."""
         doc_id = f"{favorite.user_uid}_{favorite.foreclosure_id}"
         stored = favorite.model_copy(update={"id": doc_id})
         await self._client.collection("favorites").document(doc_id).set(stored.model_dump())
         return stored
 
     async def remove_favorite(self, user_uid: str, foreclosure_id: str) -> bool:
-        """Entfernt einen Favoriten."""
         doc_id = f"{user_uid}_{foreclosure_id}"
         ref = self._client.collection("favorites").document(doc_id)
         snap = await ref.get()
@@ -324,3 +301,82 @@ class FirestoreRepository(DataRepository):
             return False
         await ref.delete()
         return True
+
+    async def get_user_profile(self, uid: str) -> Optional[UserProfileRecord]:
+        cached = self._user_cache.get(uid)
+        if cached is not None:
+            return cached
+        snap = await self._client.collection("users").document(uid).get()
+        if not snap.exists or not snap.to_dict():
+            return None
+        profile = UserProfileRecord.model_validate(snap.to_dict())
+        self._user_cache.set(uid, profile)
+        return profile
+
+    async def upsert_user_profile(self, profile: UserProfileRecord) -> UserProfileRecord:
+        updated = profile.model_copy(update={"updated_at": utc_now_iso()})
+        await self._client.collection("users").document(profile.uid).set(updated.model_dump())
+        self._user_cache.set(profile.uid, updated)
+        return updated
+
+    async def find_user_by_telegram_token(self, token: str) -> Optional[UserProfileRecord]:
+        if not token:
+            return None
+        query = (
+            self._client.collection("users")
+            .where("telegram_verify_token", "==", token)
+            .limit(1)
+        )
+        async for doc in query.stream():
+            data = doc.to_dict()
+            if data:
+                return UserProfileRecord.model_validate(data)
+        return None
+
+    async def find_user_by_stripe_customer(self, customer_id: str) -> Optional[UserProfileRecord]:
+        if not customer_id:
+            return None
+        query = (
+            self._client.collection("users")
+            .where("stripe_customer_id", "==", customer_id)
+            .limit(1)
+        )
+        async for doc in query.stream():
+            data = doc.to_dict()
+            if data:
+                return UserProfileRecord.model_validate(data)
+        return None
+
+    async def is_card_fingerprint_used(
+        self, fingerprint: str, exclude_uid: Optional[str] = None
+    ) -> bool:
+        if not fingerprint:
+            return False
+        snap = await self._client.collection("used_card_fingerprints").document(fingerprint).get()
+        if not snap.exists or not snap.to_dict():
+            return False
+        owner_uid = str(snap.to_dict().get("uid", ""))
+        if exclude_uid and owner_uid == exclude_uid:
+            user = await self.get_user_profile(owner_uid)
+            return bool(user and user.trial_used)
+        return True
+
+    async def record_used_card_fingerprint(self, fingerprint: str, uid: str) -> None:
+        if not fingerprint:
+            return
+        await self._client.collection("used_card_fingerprints").document(fingerprint).set(
+            {"uid": uid, "recorded_at": utc_now_iso()}
+        )
+
+    async def list_users(self, limit: int = 100) -> list[UserProfileRecord]:
+        query = (
+            self._client.collection("users")
+            .order_by("created_at", direction=firestore.Query.DESCENDING)
+            .limit(limit)
+        )
+        users: list[UserProfileRecord] = []
+        async for doc in query.stream():
+            data = doc.to_dict()
+            if data:
+                users.append(UserProfileRecord.model_validate(data))
+        return users

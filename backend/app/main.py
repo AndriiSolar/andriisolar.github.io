@@ -6,7 +6,13 @@ from typing import AsyncIterator
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import routes_admin, routes_foreclosures, routes_public
+from app.api.v1 import (
+    routes_admin,
+    routes_auth,
+    routes_billing,
+    routes_foreclosures,
+    routes_public,
+)
 from app.core.config import get_settings
 from app.dependencies import create_sample_seed_records, get_repository
 
@@ -62,6 +68,8 @@ def create_app() -> FastAPI:
         return response
 
     application.include_router(routes_public.router, prefix="/api/v1")
+    application.include_router(routes_auth.router, prefix="/api/v1")
+    application.include_router(routes_billing.router, prefix="/api/v1")
     application.include_router(routes_foreclosures.router, prefix="/api/v1")
     application.include_router(routes_admin.router, prefix="/api/v1")
 
