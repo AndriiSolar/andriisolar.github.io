@@ -1,9 +1,11 @@
 # Implementierungs- & GCP-Migrationsplan: ZVG-Portal Multi-User-SaaS
 
-> **Status:** Freigegeben & Phase 1 auf Google Cloud (`europe-west3`) produktiv bereitgestellt am 29.12.2026  
-> **Live-Hosting (Same-Origin CDN + API):** https://zvg-portal-saas.web.app  
+> **Status:** Freigegeben – Phase 1 & Phase 2 auf Google Cloud (`europe-west3`) und `andsolar.dev` bereitgestellt am 29.12.2026  
+> **Primäre Custom Domain (Cloud Domains / Cloud DNS):** https://andsolar.dev  
+> **Firebase Hosting Fallback-URL:** https://zvg-portal-saas.web.app  
 > **Cloud Run API-Service (`europe-west3`):** https://zvg-api-1095112282539.europe-west3.run.app  
 > **GCP-Projekt:** `zvg-portal-saas` (Projektnummer `1095112282539`, Region `europe-west3`)
+> **Git-Workflow:** Eigener Feature-Branch pro Implementierungsphase (`feat/phase-1-core-and-gcp`, `feat/phase-2-auth-stripe-andsolar-domain`) mit `--no-ff`-Merge in `main`
 
 ---
 
@@ -39,10 +41,12 @@
   - `pytest`-Suite für Scraper-HTML-Fixtures, Euro-/Datums-Parser, Security/XSS-Schutz, Gast-Maskierung, Pagination, `.ics`-Export und API-Endpunkte.
   - Frontend `tsc --noEmit` (strikte Typprüfung), Komponenten-/Unit-Tests (`vitest`) und Produktions-Build (`vite build`).
 
-### Phase 2 – Multi-User-Auth & 3-Stufen-Stripe-Monetarisierung
-- [ ] Firebase Authentication (E-Mail & Google) + Pflichtprofil (E-Mail, Mobilnummer) + kostenlose Mobilnummer-Verifizierung per Telegram-Bot (`/start <token>`).
-- [ ] Stripe Billing Integration (Sandbox -> Live): 30 Tage `0,00 €` Trial per `SetupIntent`/Checkout mit 3D-Secure (`SCA`), `card.fingerprint`-Sperre gegen Mehrfach-Trials und Stripe Customer Portal (§ 312k BGB 1-Klick-Kündigung).
-- [ ] 3 Tiers live geschaltet: **Gast** -> **Pro** -> **Investor+**.
+### Phase 2 – Multi-User-Auth, Custom Domain `andsolar.dev` & 3-Stufen-Stripe-Monetarisierung (Abgeschlossen)
+- [x] Custom Domain **`andsolar.dev`** in Firebase Hosting registriert und in Cloud DNS (`zone=andsolar-dev`, Projekt `project-34763e91-8157-45f7-8ba`) mit `A`-, Ownership-`TXT`- und ACME-`TXT`-Records konfiguriert.
+- [x] Firebase Authentication (E-Mail/Passwort & Google Sign-In + `andsolar.dev` in Authorized Domains) live aktiviert; `andsolarfclub@gmail.com` als automatischer `global_admin` hinterlegt.
+- [x] Persistente Firestore-Nutzerprofile (`users`) + kostenlose Mobilnummer-Verifizierung per Telegram-Bot (`/start <token>` Webhook + Sandbox-Bestätigung).
+- [x] Stripe Billing Integration (Dual-Mode Sandbox -> Live): 30 Tage `0,00 €` Trial, `card.fingerprint`-Sperre gegen Mehrfach-Trials (`used_card_fingerprints`) und §-312k-BGB-1-Klick-Kündigung.
+- [x] 3 Tiers live geschaltet: **Gast** -> **Pro** -> **Investor+**.
 
 ### Phase 3 – Smart Alerts, GCS-Favoriten-Archiv & Gemini-KI-Gutachtenanalyse
 - [ ] Asynchroner Alert-Dispatcher (Resend E-Mail + Telegram Bot API: Sofort-Alerts & Daily Digest).

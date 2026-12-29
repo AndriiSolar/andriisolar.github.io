@@ -1,19 +1,20 @@
 /**
- * Kopfzeile mit Hauptnavigation, Sprachumschalter (UK/DE) und Tier-Vorschau-Steuerung.
+ * Kopfzeile mit Hauptnavigation, Sprachumschalter (UK/DE), Firebase-Login-Status & Trial-CTA.
  */
 
-import { Gavel, Lock, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { Gavel, Lock, LogIn, LogOut, ShieldCheck, Sparkles, Star } from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
-import type { ActiveSection, DemoSessionContext } from "../types/api";
+import type { ActiveSection, AuthSessionContext } from "../types/api";
 
 interface HeaderBarProps {
   activeSection: ActiveSection;
   onSelectSection: (section: ActiveSection) => void;
-  session: DemoSessionContext;
-  onChangeSession: (next: DemoSessionContext) => void;
+  session: AuthSessionContext;
+  onChangeSession: (next: AuthSessionContext) => void;
   hasSubscriberAccess: boolean;
   favoritesCount: number;
   onOpenTrialModal: () => void;
+  onLogout: () => void;
 }
 
 export function HeaderBar({
@@ -24,28 +25,65 @@ export function HeaderBar({
   hasSubscriberAccess,
   favoritesCount,
   onOpenTrialModal,
+  onLogout,
 }: HeaderBarProps) {
   const { language, setLanguage, t } = useLanguage();
 
-  const handlePresetChange = (value: string): void => {
+  const handleDevPresetChange = (value: string): void => {
     if (value === "global_admin") {
-      onChangeSession({ tier: "investor_plus", role: "global_admin" });
+      onChangeSession({
+        idToken: null,
+        tier: "investor_plus",
+        role: "global_admin",
+        authenticated: true,
+        email: "dev-admin@andsolar.dev",
+      });
     } else if (value === "investor_plus") {
-      onChangeSession({ tier: "investor_plus", role: "user" });
+      onChangeSession({
+        idToken: null,
+        tier: "investor_plus",
+        role: "user",
+        authenticated: true,
+        email: "dev-investor@andsolar.dev",
+      });
     } else if (value === "pro") {
-      onChangeSession({ tier: "pro", role: "user" });
+      onChangeSession({
+        idToken: null,
+        tier: "pro",
+        role: "user",
+        authenticated: true,
+        email: "dev-pro@andsolar.dev",
+      });
     } else {
-      onChangeSession({ tier: "guest", role: "user" });
+      onChangeSession({
+        idToken: null,
+        tier: "guest",
+        role: "user",
+        authenticated: false,
+        email: null,
+      });
     }
   };
 
   const currentPresetValue =
-    session.role === "global_admin" ? "global_admin" : session.tier === "trial_pro" ? "pro" : session.tier;
+    session.role === "global_admin"
+      ? "global_admin"
+      : session.tier === "trial_pro"
+        ? "pro"
+        : session.tier;
+
+  const currentBadgeLabel =
+    session.role === "global_admin"
+      ? t.tierBadgeAdmin
+      : session.tier === "investor_plus"
+        ? t.tierBadgeInvestor
+        : session.tier === "pro" || session.tier === "trial_pro"
+          ? t.tierBadgePro
+          : t.tierBadgeGuest;
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Markenlogo & Titel */}
         <button
           type="button"
           onClick={() => onSelectSection("dashboard")}
@@ -62,7 +100,6 @@ export function HeaderBar({
           </span>
         </button>
 
-        {/* Hauptnavigation */}
         <nav aria-label="Hauptnavigation" className="flex flex-wrap items-center gap-1">
           <NavButton
             active={activeSection === "dashboard"}
@@ -103,7 +140,6 @@ export function HeaderBar({
           )}
         </nav>
 
-        {/* Sprachwahl, Rollen-Simulation (Dev) & Trial-CTA */}
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -115,7 +151,9 @@ export function HeaderBar({
               onClick={() => setLanguage("uk")}
               aria-pressed={language === "uk"}
               className={`rounded-md px-2.5 py-1 transition-colors ${
-                language === "uk" ? "bg-white text-brand shadow-sm" : "text-slate-600 hover:text-slate-900"
+                language === "uk"
+                  ? "bg-white text-brand shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               УКР
@@ -125,20 +163,22 @@ export function HeaderBar({
               onClick={() => setLanguage("de")}
               aria-pressed={language === "de"}
               className={`rounded-md px-2.5 py-1 transition-colors ${
-                language === "de" ? "bg-white text-brand shadow-sm" : "text-slate-600 hover:text-slate-900"
+                language === "de"
+                  ? "bg-white text-brand shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               DEU
             </button>
           </div>
 
-          {import.meta.env.DEV ? (
+          {import.meta.env.DEV && !session.idToken && (
             <label className="flex items-center gap-1.5 text-xs text-slate-600">
               <span className="hidden md:inline">{t.previewModeLabel}</span>
               <select
                 aria-label={t.previewModeLabel}
                 value={currentPresetValue}
-                onChange={(e) => handlePresetChange(e.target.value)}
+                onChange={(e) => handleDevPresetChange(e.target.value)}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-800"
               >
                 <option value="guest">{t.tierBadgeGuest}</option>
@@ -147,21 +187,41 @@ export function HeaderBar({
                 <option value="global_admin">{t.tierBadgeAdmin}</option>
               </select>
             </label>
-          ) : (
-            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
-              {t.tierBadgeGuest}
-            </span>
           )}
 
-          {!hasSubscriberAccess && (
+          <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+            {currentBadgeLabel}
+          </span>
+
+          {session.authenticated ? (
             <button
               type="button"
-              onClick={onOpenTrialModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+              onClick={onLogout}
+              title={session.email ?? ""}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {t.ctaFreeTrial}
+              <LogOut className="h-3.5 w-3.5" />
+              {language === "uk" ? "Вийти" : "Abmelden"}
             </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onOpenTrialModal}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                {language === "uk" ? "Увійти" : "Anmelden"}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenTrialModal}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {t.ctaFreeTrial}
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -169,14 +229,17 @@ export function HeaderBar({
   );
 }
 
-interface NavButtonProps {
+function NavButton({
+  active,
+  onClick,
+  label,
+  icon,
+}: {
   active: boolean;
   onClick: () => void;
   label: string;
   icon?: React.ReactNode;
-}
-
-function NavButton({ active, onClick, label, icon }: NavButtonProps) {
+}) {
   return (
     <button
       type="button"

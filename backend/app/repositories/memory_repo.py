@@ -11,6 +11,7 @@ from app.domain.models import (
     ForeclosureRecord,
     StatisticsResponse,
     SystemSettings,
+    UserProfileRecord,
     utc_now_iso,
 )
 from app.repositories.base import DataRepository, build_search_tokens, sort_and_paginate
@@ -29,22 +30,21 @@ class InMemoryRepository(DataRepository):
         self._settings: SystemSettings = SystemSettings()
         self._notifications: dict[str, AppNotification] = {}
         self._favorites: dict[str, FavoriteItem] = {}
+        self._users: dict[str, UserProfileRecord] = {}
+        self._card_fingerprints: dict[str, str] = {}
         self._last_scrape_at: Optional[str] = None
 
     async def list_foreclosures(
         self, params: ForeclosureFilterParams
     ) -> tuple[list[ForeclosureRecord], int, int]:
-        """Filtert, sortiert und paginiert alle im Speicher befindlichen Termine."""
         return sort_and_paginate(list(self._foreclosures.values()), params)
 
     async def get_foreclosure_by_id(self, foreclosure_id: str) -> Optional[ForeclosureRecord]:
-        """Gibt einen einzelnen Termin anhand seiner UUID zurück."""
         return self._foreclosures.get(foreclosure_id)
 
     async def upsert_foreclosures_batch(
         self, incoming: list[ForeclosureRecord]
     ) -> tuple[int, int]:
-        """Führt einen idempotenten Batch-Upsert über `(land_abk, zvg_id)` aus."""
         new_count = 0
         updated_count = 0
         now_iso = utc_now_iso()
@@ -100,14 +100,12 @@ class InMemoryRepository(DataRepository):
         return new_count, updated_count
 
     async def clear_all_foreclosures(self) -> int:
-        """Entfernt alle Termine aus dem Speicher."""
         count = len(self._foreclosures)
         self._foreclosures.clear()
         self._natural_index.clear()
         return count
 
     async def get_statistics(self) -> StatisticsResponse:
-        """Aggregiert Kennzahlen nach Status, Kategorie und Bundesland."""
         by_class: dict[str, int] = {}
         by_state: dict[str, int] = {}
         scheduled = 0
@@ -131,7 +129,6 @@ class InMemoryRepository(DataRepository):
         )
 
     async def list_classification_rules(self) -> list[ClassificationRule]:
-        """Liefert alle Klassifizierungsregeln."""
         if not self._rules:
             self._rules = {
                 str(item["id"]): ClassificationRule.model_validate(item)
@@ -140,39 +137,28 @@ class InMemoryRepository(DataRepository):
         return list(self._rules.values())
 
     async def save_classification_rule(self, rule: ClassificationRule) -> ClassificationRule:
-        """Speichert oder überschreibt eine Klassifizierungsregel."""
         self._rules[rule.id] = rule
         return rule
 
     async def delete_classification_rule(self, rule_id: str) -> bool:
-        """Löscht eine Klassifizierungsregel."""
         return self._rules.pop(rule_id, None) is not None
 
     async def get_settings(self) -> SystemSettings:
-        """Gibt die aktuellen Systemeinstellungen zurück."""
         return self._settings
 
     async def update_settings(self, settings: SystemSettings) -> SystemSettings:
-        """Aktualisiert die Systemeinstellungen."""
         self._settings = settings.model_copy(update={"updated_at": utc_now_iso()})
         return self._settings
 
     async def list_notifications(self, limit: int = 50) -> list[AppNotification]:
-        """Sortiert Benachrichtigungen absteigend nach Erstellungszeit."""
-        items = sorted(
-            self._notifications.values(),
-            key=lambda n: n.created_at,
-            reverse=True,
-        )
+        items = sorted(self._notifications.values(), key=lambda n: n.created_at, reverse=True)
         return items[:limit]
 
     async def add_notification(self, notification: AppNotification) -> AppNotification:
-        """Speichert eine neue Benachrichtigung."""
         self._notifications[notification.id] = notification
         return notification
 
     async def mark_notification_read(self, notification_id: str) -> bool:
-        """Markiert eine Benachrichtigung als gelesen."""
         item = self._notifications.get(notification_id)
         if not item:
             return False
@@ -180,7 +166,6 @@ class InMemoryRepository(DataRepository):
         return True
 
     async def mark_all_notifications_read(self) -> int:
-        """Markiert alle ungelesenen Benachrichtigungen als gelesen."""
         updated = 0
         for key, item in list(self._notifications.items()):
             if not item.read:
@@ -189,19 +174,16 @@ class InMemoryRepository(DataRepository):
         return updated
 
     async def clear_notifications(self) -> int:
-        """Löscht alle Benachrichtigungen."""
         count = len(self._notifications)
         self._notifications.clear()
         return count
 
     async def list_favorites(self, user_uid: str) -> list[FavoriteItem]:
-        """Gibt die Favoriten eines Nutzers zurück."""
         items = [f for f in self._favorites.values() if f.user_uid == user_uid]
         items.sort(key=lambda f: f.created_at, reverse=True)
         return items
 
     async def add_favorite(self, favorite: FavoriteItem) -> FavoriteItem:
-        """Fügt einen Favoriten idempotent für `(user_uid, foreclosure_id)` hinzu."""
         composite_key = f"{favorite.user_uid}:{favorite.foreclosure_id}"
         if composite_key in self._favorites:
             return self._favorites[composite_key]
@@ -210,6 +192,48 @@ class InMemoryRepository(DataRepository):
         return stored
 
     async def remove_favorite(self, user_uid: str, foreclosure_id: str) -> bool:
-        """Entfernt einen Favoriten."""
         composite_key = f"{user_uid}:{foreclosure_id}"
         return self._favorites.pop(composite_key, None) is not None
+
+    async def get_user_profile(self, uid: str) -> Optional[UserProfileRecord]:
+        return self._users.get(uid)
+
+    async def upsert_user_profile(self, profile: UserProfileRecord) -> UserProfileRecord:
+        updated = profile.model_copy(update={"updated_at": utc_now_iso()})
+        self._users[profile.uid] = updated
+        return updated
+
+    async def find_user_by_telegram_token(self, token: str) -> Optional[UserProfileRecord]:
+        if not token:
+            return None
+        for user in self._users.values():
+            if user.telegram_verify_token == token:
+                return user
+        return None
+
+    async def find_user_by_stripe_customer(self, customer_id: str) -> Optional[UserProfileRecord]:
+        if not customer_id:
+            return None
+        for user in self._users.values():
+            if user.stripe_customer_id == customer_id:
+                return user
+        return None
+
+    async def is_card_fingerprint_used(
+        self, fingerprint: str, exclude_uid: Optional[str] = None
+    ) -> bool:
+        owner_uid = self._card_fingerprints.get(fingerprint)
+        if owner_uid is None:
+            return False
+        if exclude_uid and owner_uid == exclude_uid:
+            user = self._users.get(owner_uid)
+            return bool(user and user.trial_used)
+        return True
+
+    async def record_used_card_fingerprint(self, fingerprint: str, uid: str) -> None:
+        if fingerprint:
+            self._card_fingerprints[fingerprint] = uid
+
+    async def list_users(self, limit: int = 100) -> list[UserProfileRecord]:
+        users = sorted(self._users.values(), key=lambda u: u.created_at, reverse=True)
+        return users[:limit]

@@ -1,20 +1,25 @@
 /**
- * Typisierter HTTP-Client für Same-Origin-Requests (`/api/v1/...`) ohne externe Abhängigkeiten.
+ * Typisierter HTTP-Client für Same-Origin-Requests (`/api/v1/...`) mit echtem Firebase Bearer-Token.
  */
 
 import type {
   AppNotification,
+  AuthSessionContext,
   BundeslandOption,
+  CheckoutSessionResponse,
   ClassificationRule,
-  DemoSessionContext,
+  CustomerPortalResponse,
   FavoriteItem,
   ForeclosureFilters,
   ForeclosureRecord,
+  LanguageCode,
   ObjektTypOption,
   PaginatedForeclosuresResponse,
   StatisticsResponse,
   SubscriptionPlanInfo,
   SystemSettings,
+  TelegramVerificationInitResponse,
+  UserProfileRecord,
 } from "../types/api";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -35,24 +40,28 @@ export const PRICE_RANGES: readonly PriceRangeBounds[] = [
   { key: "over_1m", min: 1000000, max: null },
 ] as const;
 
-function buildAuthHeaders(session: DemoSessionContext): Record<string, string> {
+function buildAuthHeaders(session: AuthSessionContext): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
-  if (session.tier !== "guest") {
-    headers["X-Demo-Tier"] = session.tier;
-    headers["X-Demo-Uid"] = "local-subscriber";
-  }
-  if (session.role === "global_admin") {
-    headers["X-Demo-Role"] = "global_admin";
-    headers["X-Demo-Uid"] = "local-admin";
+  if (session.idToken) {
+    headers["Authorization"] = `Bearer ${session.idToken}`;
+  } else if (import.meta.env.DEV) {
+    if (session.tier !== "guest") {
+      headers["X-Demo-Tier"] = session.tier;
+      headers["X-Demo-Uid"] = "local-subscriber";
+    }
+    if (session.role === "global_admin") {
+      headers["X-Demo-Role"] = "global_admin";
+      headers["X-Demo-Uid"] = "local-admin";
+    }
   }
   return headers;
 }
 
 async function requestJson<T>(
   path: string,
-  session: DemoSessionContext,
+  session: AuthSessionContext,
   init?: RequestInit
 ): Promise<T> {
   const mergedHeaders: Record<string, string> = {
@@ -73,7 +82,7 @@ async function requestJson<T>(
         detail = errBody.detail;
       }
     } catch {
-      // Fallback auf HTTP-Statuscode falls Antwort kein JSON ist
+      // Fallback auf HTTP-Statuscode
     }
     throw new Error(detail);
   }
@@ -82,29 +91,75 @@ async function requestJson<T>(
 }
 
 export const apiClient = {
-  getStatistics(session: DemoSessionContext): Promise<StatisticsResponse> {
+  getStatistics(session: AuthSessionContext): Promise<StatisticsResponse> {
     return requestJson<StatisticsResponse>("/statistics", session);
   },
 
-  getBundeslaender(session: DemoSessionContext): Promise<BundeslandOption[]> {
+  getBundeslaender(session: AuthSessionContext): Promise<BundeslandOption[]> {
     return requestJson<BundeslandOption[]>("/meta/bundeslaender", session);
   },
 
-  getObjektTypen(session: DemoSessionContext): Promise<ObjektTypOption[]> {
+  getObjektTypen(session: AuthSessionContext): Promise<ObjektTypOption[]> {
     return requestJson<ObjektTypOption[]>("/meta/objekt-typen", session);
   },
 
-  getPlans(session: DemoSessionContext): Promise<SubscriptionPlanInfo[]> {
+  getPlans(session: AuthSessionContext): Promise<SubscriptionPlanInfo[]> {
     return requestJson<SubscriptionPlanInfo[]>("/meta/plans", session);
   },
 
-  getClassificationRules(session: DemoSessionContext): Promise<ClassificationRule[]> {
+  getClassificationRules(session: AuthSessionContext): Promise<ClassificationRule[]> {
     return requestJson<ClassificationRule[]>("/classification-rules", session);
+  },
+
+  getMyProfile(session: AuthSessionContext): Promise<UserProfileRecord> {
+    return requestJson<UserProfileRecord>("/auth/me", session);
+  },
+
+  updateMyProfile(
+    payload: { display_name?: string; phone_number?: string; language?: LanguageCode },
+    session: AuthSessionContext
+  ): Promise<UserProfileRecord> {
+    return requestJson<UserProfileRecord>("/auth/me", session, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  initTelegramVerification(session: AuthSessionContext): Promise<TelegramVerificationInitResponse> {
+    return requestJson<TelegramVerificationInitResponse>("/auth/telegram/init", session, {
+      method: "POST",
+    });
+  },
+
+  confirmTelegramSandbox(session: AuthSessionContext): Promise<UserProfileRecord> {
+    return requestJson<UserProfileRecord>("/auth/telegram/sandbox-confirm", session, {
+      method: "POST",
+    });
+  },
+
+  startBillingCheckout(
+    targetTier: "pro" | "investor_plus",
+    session: AuthSessionContext
+  ): Promise<CheckoutSessionResponse> {
+    return requestJson<CheckoutSessionResponse>("/billing/checkout", session, {
+      method: "POST",
+      body: JSON.stringify({
+        target_tier: targetTier,
+        success_url: `${window.location.origin}/?checkout=success`,
+        cancel_url: `${window.location.origin}/?checkout=canceled`,
+      }),
+    });
+  },
+
+  openBillingPortalOrCancel(session: AuthSessionContext): Promise<CustomerPortalResponse> {
+    return requestJson<CustomerPortalResponse>("/billing/portal", session, {
+      method: "POST",
+    });
   },
 
   getForeclosures(
     filters: ForeclosureFilters,
-    session: DemoSessionContext
+    session: AuthSessionContext
   ): Promise<PaginatedForeclosuresResponse> {
     const params = new URLSearchParams();
     if (filters.bundesland !== "all") params.set("bundesland", filters.bundesland);
@@ -130,15 +185,29 @@ export const apiClient = {
     );
   },
 
-  getForeclosureDetail(id: string, session: DemoSessionContext): Promise<ForeclosureRecord> {
+  getForeclosureDetail(id: string, session: AuthSessionContext): Promise<ForeclosureRecord> {
     return requestJson<ForeclosureRecord>(`/foreclosures/${encodeURIComponent(id)}`, session);
   },
 
-  getDocumentStreamUrl(foreclosureId: string, fileId: string): string {
-    return `${API_V1}/foreclosures/${encodeURIComponent(foreclosureId)}/documents/${encodeURIComponent(fileId)}`;
+  async openDocumentInNewTab(
+    foreclosureId: string,
+    fileId: string,
+    session: AuthSessionContext
+  ): Promise<void> {
+    const response = await fetch(
+      `${API_V1}/foreclosures/${encodeURIComponent(foreclosureId)}/documents/${encodeURIComponent(fileId)}`,
+      { headers: buildAuthHeaders(session) }
+    );
+    if (!response.ok) {
+      throw new Error(`Dokument-Abruf fehlgeschlagen (HTTP ${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   },
 
-  async downloadSingleIcs(foreclosureId: string, session: DemoSessionContext): Promise<void> {
+  async downloadSingleIcs(foreclosureId: string, session: AuthSessionContext): Promise<void> {
     const response = await fetch(
       `${API_V1}/foreclosures/${encodeURIComponent(foreclosureId)}/ics`,
       { headers: buildAuthHeaders(session) }
@@ -157,14 +226,14 @@ export const apiClient = {
     URL.revokeObjectURL(url);
   },
 
-  getFavorites(session: DemoSessionContext): Promise<FavoriteItem[]> {
+  getFavorites(session: AuthSessionContext): Promise<FavoriteItem[]> {
     return requestJson<FavoriteItem[]>("/favorites", session);
   },
 
   addFavorite(
     foreclosureId: string,
     archivePdfs: boolean,
-    session: DemoSessionContext
+    session: AuthSessionContext
   ): Promise<FavoriteItem> {
     return requestJson<FavoriteItem>("/favorites", session, {
       method: "POST",
@@ -175,7 +244,7 @@ export const apiClient = {
     });
   },
 
-  removeFavorite(foreclosureId: string, session: DemoSessionContext): Promise<{ status: string }> {
+  removeFavorite(foreclosureId: string, session: AuthSessionContext): Promise<{ status: string }> {
     return requestJson<{ status: string }>(
       `/favorites/${encodeURIComponent(foreclosureId)}`,
       session,
@@ -183,13 +252,18 @@ export const apiClient = {
     );
   },
 
-  getAdminSettings(session: DemoSessionContext): Promise<SystemSettings> {
+  getAdminSettings(session: AuthSessionContext): Promise<SystemSettings> {
     return requestJson<SystemSettings>("/admin/settings", session);
   },
 
   updateAdminSettings(
-    payload: Partial<Pick<SystemSettings, "selected_bundeslaender" | "cron_schedule" | "email_notifications_enabled" | "notification_email">>,
-    session: DemoSessionContext
+    payload: Partial<
+      Pick<
+        SystemSettings,
+        "selected_bundeslaender" | "cron_schedule" | "email_notifications_enabled" | "notification_email"
+      >
+    >,
+    session: AuthSessionContext
   ): Promise<SystemSettings> {
     return requestJson<SystemSettings>("/admin/settings", session, {
       method: "PUT",
@@ -198,7 +272,7 @@ export const apiClient = {
   },
 
   triggerAdminScrape(
-    session: DemoSessionContext
+    session: AuthSessionContext
   ): Promise<{ status: string; message: string; new_count: number; updated_count: number }> {
     return requestJson<{ status: string; message: string; new_count: number; updated_count: number }>(
       "/admin/fetch",
@@ -207,7 +281,11 @@ export const apiClient = {
     );
   },
 
-  getAdminNotifications(session: DemoSessionContext): Promise<AppNotification[]> {
+  getAdminNotifications(session: AuthSessionContext): Promise<AppNotification[]> {
     return requestJson<AppNotification[]>("/admin/notifications", session);
+  },
+
+  getAdminUsers(session: AuthSessionContext): Promise<UserProfileRecord[]> {
+    return requestJson<UserProfileRecord[]>("/admin/users", session);
   },
 };

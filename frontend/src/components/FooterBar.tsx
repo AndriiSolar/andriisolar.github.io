@@ -22,7 +22,7 @@ export function FooterBar({
     <footer className="mt-12 border-t border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:px-6">
         <div>
-          © {new Date().getFullYear()} ZVG Portal SaaS • Region Google Cloud Frankfurt (europe-west3)
+          © {new Date().getFullYear()} ZVG Portal SaaS (andsolar.dev) • Google Cloud Frankfurt (europe-west3)
         </div>
         <nav aria-label="Rechtliche Informationen" className="flex flex-wrap items-center gap-4">
           <button

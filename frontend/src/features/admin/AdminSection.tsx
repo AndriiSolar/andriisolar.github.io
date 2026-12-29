@@ -1,15 +1,16 @@
 /**
- * Global-Admin-Steuerung für Live-Scraping, Cloud-Scheduler-Intervall und Bundesländer-Auswahl.
+ * Global-Admin-Steuerung für Live-Scraping, Cron-Intervall, Bundesländer & registrierte Nutzer.
  */
 
 import { useEffect, useState } from "react";
-import { Play, Save } from "lucide-react";
+import { Play, Save, Users } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import type { AppNotification, SystemSettings } from "../../types/api";
+import type { AppNotification, SystemSettings, UserProfileRecord } from "../../types/api";
 
 interface AdminSectionProps {
   settings: SystemSettings | null;
   notifications: AppNotification[];
+  users: UserProfileRecord[];
   scraping: boolean;
   onTriggerScrape: () => void;
   onSaveSettings: (
@@ -25,6 +26,7 @@ interface AdminSectionProps {
 export function AdminSection({
   settings,
   notifications,
+  users,
   scraping,
   onTriggerScrape,
   onSaveSettings,
@@ -56,7 +58,7 @@ export function AdminSection({
         <div>
           <h1 className="text-xl font-bold text-slate-900">{t.adminHeading}</h1>
           <p className="text-xs text-slate-500">
-            Google Cloud Run Job + Cloud Scheduler (`europe-west3`)
+            andsolar.dev • Google Cloud Run Job + Cloud Scheduler (`europe-west3`)
           </p>
         </div>
 
@@ -69,6 +71,47 @@ export function AdminSection({
           <Play className="h-4 w-4" />
           {scraping ? t.scrapingActive : t.triggerScrapeBtn}
         </button>
+      </div>
+
+      {/* Registrierte Nutzer & Abonnenten */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <Users className="h-4 w-4 text-brand" />
+          Registrierte Nutzer & Abonnenten ({users.length})
+        </h2>
+        {users.length === 0 ? (
+          <p className="text-xs text-slate-500">Noch keine Nutzerprofile erfasst.</p>
+        ) : (
+          <div className="zvg-table-region">
+            <table className="zvg-data-table">
+              <thead>
+                <tr>
+                  <th scope="col">E-Mail</th>
+                  <th scope="col">Rolle</th>
+                  <th scope="col">Tarif</th>
+                  <th scope="col">Mobil / Telegram</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.uid}>
+                    <th scope="row" className="text-xs">
+                      {u.email ?? u.uid}
+                    </th>
+                    <td className="text-xs">{u.role}</td>
+                    <td className="font-mono text-xs font-semibold">{u.tier}</td>
+                    <td className="text-xs">
+                      {u.phone_number ?? "—"}{" "}
+                      {u.phone_verified ? "✓" : ""}
+                    </td>
+                    <td className="text-xs">{u.subscription_status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Cron-Zeitplan & Bundesländer */}
@@ -121,7 +164,6 @@ export function AdminSection({
         </button>
       </div>
 
-      {/* Systemprotokoll */}
       {notifications.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">System-Protokoll</h2>

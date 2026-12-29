@@ -1,7 +1,6 @@
 /**
  * Verifiziertes Detail-Modal für Subscriber:
- * Zeigt ausschließlich echte Portalfelder (keinerlei Zufallsdaten!), echte PDF-Streams,
- * Favoriten-Speicherung inkl. GCS-Archiv-Option, ICS-Kalenderexport und Investor+-KI-Bereich.
+ * Streamt echte ZVG-PDFs mit authentifiziertem Bearer-Token ohne Cookie-/XSS-Probleme.
  */
 
 import { useState } from "react";
@@ -13,16 +12,16 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
-import { apiClient } from "../../api/client";
 import { NativeModalDialog } from "../../components/NativeModalDialog";
 import { useLanguage } from "../../i18n/LanguageContext";
-import type { DemoSessionContext, FavoriteItem, ForeclosureRecord } from "../../types/api";
+import type { AuthSessionContext, FavoriteItem, ForeclosureRecord } from "../../types/api";
 
 interface ForeclosureDetailDialogProps {
   record: ForeclosureRecord | null;
-  session: DemoSessionContext;
+  session: AuthSessionContext;
   favorites: FavoriteItem[];
   onClose: () => void;
+  onOpenPdf: (foreclosureId: string, fileId: string) => void;
   onToggleFavorite: (foreclosureId: string, archivePdfs: boolean) => void;
   onDownloadIcs: (foreclosureId: string) => void;
   onUpgradeInvestorPlus: () => void;
@@ -33,6 +32,7 @@ export function ForeclosureDetailDialog({
   session,
   favorites,
   onClose,
+  onOpenPdf,
   onToggleFavorite,
   onDownloadIcs,
   onUpgradeInvestorPlus,
@@ -57,7 +57,6 @@ export function ForeclosureDetailDialog({
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-5">
-        {/* Verifikations-Badge & Verkehrswert */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 p-5 text-white">
           <div className="space-y-1">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
@@ -78,7 +77,6 @@ export function ForeclosureDetailDialog({
           </div>
         </div>
 
-        {/* Kerndaten */}
         <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
           <DetailField
             label={t.colDate}
@@ -110,7 +108,6 @@ export function ForeclosureDetailDialog({
           </div>
         )}
 
-        {/* Echte PDF-Dokumente über den sicheren Backend-Streaming-Proxy */}
         <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4">
           <h2 className="text-sm font-semibold text-slate-900">{t.documentsHeading}</h2>
           {record.attachments.length === 0 ? (
@@ -118,12 +115,11 @@ export function ForeclosureDetailDialog({
           ) : (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {record.attachments.map((att) => (
-                <a
+                <button
                   key={att.file_id}
-                  href={apiClient.getDocumentStreamUrl(record.id, att.file_id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:border-brand hover:bg-blue-50"
+                  type="button"
+                  onClick={() => onOpenPdf(record.id, att.file_id)}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-sm font-medium text-slate-900 transition-colors hover:border-brand hover:bg-blue-50"
                 >
                   <span className="flex items-center gap-2 truncate">
                     <FileDown className="h-4 w-4 shrink-0 text-rose-600" />
@@ -134,13 +130,12 @@ export function ForeclosureDetailDialog({
                       {att.size_hint}
                     </span>
                   )}
-                </a>
+                </button>
               ))}
             </div>
           )}
         </div>
 
-        {/* Favoriten & GCS-Archivierung */}
         <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <label className="flex items-center gap-2 text-xs text-slate-700">
             <input
@@ -176,7 +171,7 @@ export function ForeclosureDetailDialog({
             </button>
 
             <a
-              href={`https://www.zvg-portal.de/index.php?button=Termine%20suchen`}
+              href="https://www.zvg-portal.de/index.php?button=Termine%20suchen"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
@@ -186,7 +181,6 @@ export function ForeclosureDetailDialog({
           </div>
         </div>
 
-        {/* Investor+ Gemini-KI-Gutachtenanalyse */}
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-bold text-indigo-950">

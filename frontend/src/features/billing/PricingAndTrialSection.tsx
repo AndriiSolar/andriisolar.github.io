@@ -1,12 +1,30 @@
 /**
- * 3-Stufen-Preisseite & 0-€-Trial-Onboarding-Modal (Stripe SetupIntent + Telegram-Mobilverifizierung).
+ * 3-Stufen-Preisseite & echtes Firebase-Auth- + Telegram- + Stripe-Onboarding-Modal.
  */
 
 import { useState, type FormEvent } from "react";
-import { Check, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  CreditCard,
+  ExternalLink,
+  LogIn,
+  MessageCircle,
+  ShieldCheck,
+} from "lucide-react";
 import { NativeModalDialog } from "../../components/NativeModalDialog";
 import { useLanguage } from "../../i18n/LanguageContext";
-import type { SubscriptionPlanInfo, UserTier } from "../../types/api";
+import {
+  registerEmailPassword,
+  signInEmailPassword,
+  signInWithGooglePopup,
+} from "../../lib/firebase";
+import type {
+  SubscriptionPlanInfo,
+  TelegramVerificationInitResponse,
+  UserProfileRecord,
+  UserTier,
+} from "../../types/api";
 
 interface PricingSectionProps {
   plans: SubscriptionPlanInfo[];
@@ -35,7 +53,9 @@ export function PricingSection({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {plans.map((plan) => {
           const isPro = plan.tier_id === "pro";
-          const isCurrent = currentTier === plan.tier_id;
+          const isCurrent =
+            currentTier === plan.tier_id ||
+            (currentTier === "trial_pro" && plan.tier_id === "pro");
           const title = language === "uk" ? plan.title_uk : plan.title_de;
           const highlights = language === "uk" ? plan.highlights_uk : plan.highlights_de;
 
@@ -128,23 +148,77 @@ export function PricingSection({
 interface TrialOnboardingDialogProps {
   open: boolean;
   targetTier: UserTier;
+  authenticated: boolean;
+  userProfile: UserProfileRecord | null;
+  telegramVerification: TelegramVerificationInitResponse | null;
   onClose: () => void;
-  onActivateSandbox: (tier: UserTier) => void;
+  onSavePhoneAndInitTelegram: (phone: string) => Promise<TelegramVerificationInitResponse>;
+  onConfirmTelegramSandbox: () => Promise<void>;
+  onStartCheckout: (tier: "pro" | "investor_plus") => Promise<void>;
 }
 
 export function TrialOnboardingDialog({
   open,
   targetTier,
+  authenticated,
+  userProfile,
+  telegramVerification,
   onClose,
-  onActivateSandbox,
+  onSavePhoneAndInitTelegram,
+  onConfirmTelegramSandbox,
+  onStartCheckout,
 }: TrialOnboardingDialogProps) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const [authMode, setAuthMode] = useState<"login" | "register">("register");
   const [email, setEmail] = useState<string>("");
-  const [phone, setPhone] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+  const [phone, setPhone] = useState<string>(userProfile?.phone_number ?? "");
+  const [busy, setBusy] = useState<boolean>(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+  const effectiveCheckoutTier: "pro" | "investor_plus" =
+    targetTier === "investor_plus" ? "investor_plus" : "pro";
+
+  const handleGoogleSignIn = async (): Promise<void> => {
+    setBusy(true);
+    setLocalError(null);
+    try {
+      await signInWithGooglePopup();
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "Google-Anmeldung fehlgeschlagen");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEmailAuth = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    onActivateSandbox(targetTier === "investor_plus" ? "investor_plus" : "pro");
+    setBusy(true);
+    setLocalError(null);
+    try {
+      if (authMode === "register") {
+        await registerEmailPassword(email.trim(), password);
+      } else {
+        await signInEmailPassword(email.trim(), password);
+      }
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "Anmeldung fehlgeschlagen");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePhoneSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    setBusy(true);
+    setLocalError(null);
+    try {
+      await onSavePhoneAndInitTelegram(phone.trim());
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "Rufnummer ungültig");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -155,62 +229,209 @@ export function TrialOnboardingDialog({
       onClose={onClose}
       maxWidthClass="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-5">
         <p className="text-sm text-slate-600">{t.onboardingDesc}</p>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700" htmlFor="trial-email">
-            {t.emailField}
-          </label>
-          <input
-            id="trial-email"
-            type="email"
-            required
-            autoFocus
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@domain.de"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-slate-700" htmlFor="trial-phone">
-            {t.phoneField}
-          </label>
-          <input
-            id="trial-phone"
-            type="tel"
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+49 170 0000000"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-sky-700">
-            <MessageCircle className="h-3.5 w-3.5" />
-            {t.telegramVerifyHint}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-          <div className="flex items-center gap-2 font-semibold text-slate-900">
-            <CreditCard className="h-4 w-4 text-brand" />
-            Stripe SetupIntent • 0,00 € (30 Tage Trial)
+        {localError && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+            {localError}
           </div>
-          <p className="mt-1 flex items-center gap-1.5 text-slate-600">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            {t.cardVaultHint}
-          </p>
-        </div>
+        )}
 
-        <button
-          type="submit"
-          className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
-        >
-          {t.activateSandboxTrialBtn}
-        </button>
-      </form>
+        {/* Schritt 1: Firebase Authentication (Google oder E-Mail/Passwort) */}
+        {!authenticated ? (
+          <div className="space-y-4">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleGoogleSignIn()}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+            >
+              <LogIn className="h-4 w-4 text-brand" />
+              {language === "uk" ? "Увійти через Google" : "Mit Google anmelden"}
+            </button>
+
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-slate-200" />
+              <span className="mx-3 text-xs text-slate-400">
+                {language === "uk" ? "або через Email" : "oder mit E-Mail"}
+              </span>
+              <div className="flex-grow border-t border-slate-200" />
+            </div>
+
+            <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700" htmlFor="auth-email">
+                  {t.emailField}
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@andsolar.dev"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700" htmlFor="auth-pw">
+                  {language === "uk" ? "Пароль (мін. 6 символів)" : "Passwort (min. 6 Zeichen)"}
+                </label>
+                <input
+                  id="auth-pw"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+              >
+                {authMode === "register"
+                  ? language === "uk"
+                    ? "Створити акаунт"
+                    : "Konto erstellen"
+                  : language === "uk"
+                    ? "Увійти"
+                    : "Anmelden"}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={() => setAuthMode((m) => (m === "register" ? "login" : "register"))}
+              className="w-full text-center text-xs font-medium text-brand hover:underline"
+            >
+              {authMode === "register"
+                ? language === "uk"
+                  ? "Вже є акаунт? Увійти"
+                  : "Bereits registriert? Hier anmelden"
+                : language === "uk"
+                  ? "Ще немає акаунту? Зареєструватися"
+                  : "Noch kein Konto? Jetzt registrieren"}
+            </button>
+          </div>
+        ) : userProfile?.role === "global_admin" ? (
+          /* Global Admin hat sofort vollen Zugriff ohne Bezahlschranke */
+          <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+            <div className="flex items-center gap-2 font-bold">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              Global Admin ({userProfile.email})
+            </div>
+            <p className="text-xs">
+              {language === "uk"
+                ? "Повний доступ Global Admin та Investor+ активовано автоматично."
+                : "Voller Global-Admin- und Investor+-Zugriff wurde automatisch freigeschaltet."}
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full rounded-lg bg-emerald-700 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              {t.closeBtn}
+            </button>
+          </div>
+        ) : !userProfile?.phone_verified ? (
+          /* Schritt 2: Mobilfunknummer & Kostenlose Telegram-Verifizierung */
+          <div className="space-y-4">
+            <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              ✓ {userProfile?.email}
+            </div>
+
+            <form onSubmit={(e) => void handlePhoneSubmit(e)} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700" htmlFor="trial-phone">
+                  {t.phoneField}
+                </label>
+                <input
+                  id="trial-phone"
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+49 170 1234567"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-sky-700">
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {t.telegramVerifyHint}
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-lg bg-sky-600 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+              >
+                {language === "uk"
+                  ? "Зберегти номер та отримати Telegram-код"
+                  : "Rufnummer speichern & Telegram-Link erzeugen"}
+              </button>
+            </form>
+
+            {telegramVerification && (
+              <div className="space-y-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-xs">
+                <a
+                  href={telegramVerification.deep_link_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 rounded-lg bg-sky-700 py-2 font-semibold text-white hover:bg-sky-800"
+                >
+                  Telegram @{telegramVerification.bot_username} öffnen
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                {telegramVerification.sandbox_available && (
+                  <button
+                    type="button"
+                    onClick={() => void onConfirmTelegramSandbox()}
+                    className="w-full rounded-lg border border-sky-300 bg-white py-2 font-semibold text-sky-900 hover:bg-sky-100"
+                  >
+                    {language === "uk"
+                      ? "Підтвердити номер у Sandbox-режимі"
+                      : "Rufnummer im Sandbox-Modus bestätigen"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Schritt 3: 30-Tage-0,00-€-Trial freischalten (Stripe / Sandbox) */
+          <div className="space-y-4">
+            <div className="space-y-1 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              <div>✓ {userProfile.email}</div>
+              <div>✓ {userProfile.phone_number} (Telegram verifiziert)</div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <CreditCard className="h-4 w-4 text-brand" />
+                Stripe SetupIntent • 0,00 € (30 Tage Trial – {effectiveCheckoutTier.toUpperCase()})
+              </div>
+              <p className="mt-1 flex items-center gap-1.5 text-slate-600">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                {t.cardVaultHint}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onStartCheckout(effectiveCheckoutTier)}
+              className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+            >
+              {t.activateSandboxTrialBtn}
+            </button>
+          </div>
+        )}
+      </div>
     </NativeModalDialog>
   );
 }

@@ -1,16 +1,16 @@
-"""Authentifizierungs-, Rollen- und Monetarisierungs-Tier-Prüfung (RBAC)."""
+"""Authentifizierungs-, Rollen- und Monetarisierungs-Tier-Prüfung (RBAC) mit Firestore-Profil-Sync."""
 
 import logging
-from typing import Literal, Optional
+from typing import Optional
 from fastapi import Depends, Header, HTTPException, status
 from pydantic import BaseModel
 
 from app.core.config import AppSettings, get_settings
+from app.dependencies import get_repository
+from app.domain.models import UserProfileRecord, UserRole, UserTier
+from app.repositories.base import DataRepository
 
 logger = logging.getLogger(__name__)
-
-UserTier = Literal["guest", "trial_pro", "pro", "investor_plus"]
-UserRole = Literal["user", "global_admin"]
 
 SUBSCRIBER_TIERS: set[UserTier] = {"trial_pro", "pro", "investor_plus"}
 
@@ -20,9 +20,11 @@ class Principal(BaseModel):
 
     uid: Optional[str] = None
     email: Optional[str] = None
+    display_name: Optional[str] = None
     role: UserRole = "user"
     tier: UserTier = "guest"
     authenticated: bool = False
+    phone_verified: bool = False
 
     @property
     def has_subscriber_access(self) -> bool:
@@ -40,8 +42,8 @@ class Principal(BaseModel):
         return self.role == "global_admin"
 
 
-def _verify_firebase_bearer_token(token: str, settings: AppSettings) -> Principal:
-    """Verifiziert ein Firebase-ID-Token und liest Custom Claims (tier, role) aus."""
+def _decode_firebase_id_token(token: str, settings: AppSettings) -> dict[str, object]:
+    """Verifiziert ein Firebase-JWT kryptographisch über `firebase_admin`."""
     try:
         import firebase_admin
         from firebase_admin import auth as firebase_auth
@@ -50,30 +52,7 @@ def _verify_firebase_bearer_token(token: str, settings: AppSettings) -> Principa
             firebase_admin.initialize_app(options={"projectId": settings.gcp_project_id})
 
         decoded = firebase_auth.verify_id_token(token, check_revoked=False)
-        uid = str(decoded.get("uid", ""))
-        email = str(decoded.get("email", "")).lower() or None
-
-        raw_role = str(decoded.get("role", "user"))
-        role: UserRole = "global_admin" if (
-            raw_role == "global_admin" or (email and email in settings.global_admin_emails)
-        ) else "user"
-
-        raw_tier = str(decoded.get("tier", "guest"))
-        tier: UserTier = (
-            raw_tier  # type: ignore[assignment]
-            if raw_tier in {"guest", "trial_pro", "pro", "investor_plus"}
-            else "guest"
-        )
-        if role == "global_admin":
-            tier = "investor_plus"
-
-        return Principal(
-            uid=uid,
-            email=email,
-            role=role,
-            tier=tier,
-            authenticated=True,
-        )
+        return dict(decoded)
     except Exception as exc:
         logger.warning("Firebase-Token-Verifikation fehlgeschlagen: %s", exc)
         raise HTTPException(
@@ -82,46 +61,157 @@ def _verify_firebase_bearer_token(token: str, settings: AppSettings) -> Principa
         ) from exc
 
 
+async def sync_or_create_profile_for_claims(
+    uid: str,
+    email: Optional[str],
+    display_name: Optional[str],
+    claim_role: Optional[str],
+    claim_tier: Optional[str],
+    settings: AppSettings,
+    repo: DataRepository,
+) -> UserProfileRecord:
+    """Lädt oder initialisiert das Nutzerprofil und wendet die Global-Admin-Whitelist an."""
+    norm_email = email.strip().lower() if email else None
+    is_whitelisted_admin = bool(norm_email and norm_email in settings.global_admin_emails)
+
+    existing = await repo.get_user_profile(uid)
+    if existing is None:
+        role: UserRole = (
+            "global_admin"
+            if (is_whitelisted_admin or claim_role == "global_admin")
+            else "user"
+        )
+        tier: UserTier = "investor_plus" if role == "global_admin" else "guest"
+        if claim_tier in {"trial_pro", "pro", "investor_plus"} and role != "global_admin":
+            tier = claim_tier  # type: ignore[assignment]
+
+        created = UserProfileRecord(
+            uid=uid,
+            email=norm_email,
+            display_name=display_name,
+            role=role,
+            tier=tier,
+            phone_verified=role == "global_admin",
+        )
+        return await repo.upsert_user_profile(created)
+
+    # Falls E-Mail nachträglich auf Global-Admin-Whitelist gesetzt wurde, Profil hochstufen
+    updates: dict[str, object] = {}
+    if norm_email and existing.email != norm_email:
+        updates["email"] = norm_email
+    if display_name and not existing.display_name:
+        updates["display_name"] = display_name
+    if is_whitelisted_admin and existing.role != "global_admin":
+        updates["role"] = "global_admin"
+        updates["tier"] = "investor_plus"
+        updates["phone_verified"] = True
+
+    if updates:
+        return await repo.upsert_user_profile(existing.model_copy(update=updates))
+    return existing
+
+
 async def get_current_principal(
     authorization: Optional[str] = Header(default=None),
     x_demo_tier: Optional[str] = Header(default=None),
     x_demo_role: Optional[str] = Header(default=None),
     x_demo_uid: Optional[str] = Header(default=None),
+    x_demo_email: Optional[str] = Header(default=None),
     settings: AppSettings = Depends(get_settings),
+    repo: DataRepository = Depends(get_repository),
 ) -> Principal:
     """
-    Ermittelt den aktuellen Nutzerkontext.
+    Ermittelt den aktuellen Nutzerkontext inkl. Firestore-Profil.
 
     - In Produktion wird ausschließlich ein verifiziertes Firebase Bearer-Token akzeptiert.
-    - Ohne Token wird der Anfragende sicher als unregistrierter Gast (`guest`) eingestuft.
-    - Nur in `development` / `test` (bei deaktiviertem Firebase-Zwang) erlauben `X-Demo-*`-Header
-      das gezielte Testen der 3 Abo-Tiers und der Admin-Oberfläche.
+    - `andsolarfclub@gmail.com` erhält automatisch `global_admin` und `investor_plus`.
     """
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization[7:].strip()
         if settings.firebase_auth_enabled or settings.app_env == "production":
-            return _verify_firebase_bearer_token(token, settings)
+            decoded = _decode_firebase_id_token(token, settings)
+            uid = str(decoded.get("uid", ""))
+            email = str(decoded.get("email", "")).lower() or None
+            name = str(decoded.get("name", "")) or None
+            claim_role = str(decoded.get("role", "")) or None
+            claim_tier = str(decoded.get("tier", "")) or None
 
-    # Lokaler Entwicklungs- und Test-Modus für Vorschau-Simulation der Tiers
-    if settings.app_env in ("development", "test") and not settings.firebase_auth_enabled:
-        if x_demo_tier or x_demo_role:
-            allowed_tiers: set[str] = {"guest", "trial_pro", "pro", "investor_plus"}
-            tier_val: UserTier = (
-                x_demo_tier  # type: ignore[assignment]
-                if x_demo_tier in allowed_tiers
-                else "guest"
+            profile = await sync_or_create_profile_for_claims(
+                uid=uid,
+                email=email,
+                display_name=name,
+                claim_role=claim_role,
+                claim_tier=claim_tier,
+                settings=settings,
+                repo=repo,
             )
-            role_val: UserRole = "global_admin" if x_demo_role == "global_admin" else "user"
-            is_auth = tier_val != "guest" or role_val == "global_admin"
             return Principal(
-                uid=x_demo_uid or ("demo-admin" if role_val == "global_admin" else "demo-subscriber"),
-                email="demo@zvg-portal-saas.local" if is_auth else None,
-                role=role_val,
-                tier="investor_plus" if role_val == "global_admin" else tier_val,
-                authenticated=is_auth,
+                uid=profile.uid,
+                email=profile.email,
+                display_name=profile.display_name,
+                role=profile.role,
+                tier="investor_plus" if profile.role == "global_admin" else profile.tier,
+                authenticated=True,
+                phone_verified=profile.phone_verified,
+            )
+
+    # Lokaler Entwicklungs- und Test-Modus für deterministische API-Tests ohne Live-Firebase-JWT
+    if settings.app_env in ("development", "test") and not settings.firebase_auth_enabled:
+        if x_demo_tier or x_demo_role or x_demo_uid or x_demo_email:
+            uid = x_demo_uid or ("demo-admin" if x_demo_role == "global_admin" else "demo-subscriber")
+            email = (x_demo_email or "demo@andsolar.dev").strip().lower()
+            profile = await repo.get_user_profile(uid)
+            if profile is None:
+                allowed_tiers: set[str] = {"guest", "trial_pro", "pro", "investor_plus"}
+                init_tier: UserTier = (
+                    x_demo_tier  # type: ignore[assignment]
+                    if x_demo_tier in allowed_tiers
+                    else "guest"
+                )
+                init_role: UserRole = (
+                    "global_admin"
+                    if (x_demo_role == "global_admin" or email in settings.global_admin_emails)
+                    else "user"
+                )
+                if init_role == "global_admin":
+                    init_tier = "investor_plus"
+                profile = await repo.upsert_user_profile(
+                    UserProfileRecord(
+                        uid=uid,
+                        email=email,
+                        role=init_role,
+                        tier=init_tier,
+                        phone_verified=init_tier != "guest" or init_role == "global_admin",
+                    )
+                )
+            elif x_demo_tier in {"guest", "trial_pro", "pro", "investor_plus"}:
+                profile = await repo.upsert_user_profile(
+                    profile.model_copy(update={"tier": x_demo_tier})
+                )
+
+            return Principal(
+                uid=profile.uid,
+                email=profile.email,
+                display_name=profile.display_name,
+                role=profile.role,
+                tier="investor_plus" if profile.role == "global_admin" else profile.tier,
+                authenticated=True,
+                phone_verified=profile.phone_verified,
             )
 
     return Principal(tier="guest", role="user", authenticated=False)
+
+
+async def require_authenticated(
+    principal: Principal = Depends(get_current_principal),
+) -> Principal:
+    """Erzwingt einen angemeldeten Benutzeraccount (Firebase Login)."""
+    if not principal.authenticated or not principal.uid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Bitte melden Sie sich zuerst mit E-Mail oder Google an.",
+        )
+    return principal
 
 
 async def require_subscriber(
@@ -151,7 +241,7 @@ async def require_investor_plus(
 async def require_global_admin(
     principal: Principal = Depends(get_current_principal),
 ) -> Principal:
-    """Erzwingt globale Administrationsrechte (Schutz vor unbefugtem Scraping, Regel- oder Löschzugriff)."""
+    """Erzwingt globale Administrationsrechte."""
     if not principal.is_global_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

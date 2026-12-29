@@ -14,6 +14,7 @@ from app.domain.models import (
     FetchStatusResponse,
     SystemSettings,
     SystemSettingsUpdate,
+    UserProfileRecord,
 )
 from app.repositories.base import DataRepository
 from app.services.zvg_scraper import ZvgScraperService
@@ -208,3 +209,13 @@ async def clear_all_notifications(
     _ = principal
     count = await repo.clear_notifications()
     return {"status": "success", "deleted_count": count}
+
+
+@router.get("/users", response_model=list[UserProfileRecord])
+async def list_registered_users(
+    principal: Principal = Depends(require_global_admin),
+    repo: DataRepository = Depends(get_repository),
+) -> list[UserProfileRecord]:
+    """Liefert dem Global Admin eine Übersicht aller registrierten Nutzer und Abo-Stufen."""
+    _ = principal
+    return await repo.list_users()

@@ -5,6 +5,7 @@
 export type LanguageCode = "uk" | "de";
 export type UserTier = "guest" | "trial_pro" | "pro" | "investor_plus";
 export type UserRole = "user" | "global_admin";
+export type SubscriptionStatus = "none" | "trialing" | "active" | "canceled" | "past_due";
 export type ForeclosureStatus = "scheduled" | "cancelled" | "rescheduled";
 export type AttachmentCategory = "bekanntmachung" | "gutachten" | "expose" | "fotos" | "sonstiges";
 export type SortOption = "termin_asc" | "termin_desc" | "price_asc" | "price_desc";
@@ -37,7 +38,6 @@ export interface AiGutachtenSummary {
   analyzed_at: string;
 }
 
-/** Vollständiger Datensatz für zahlende Subscriber (Trial, Pro, Investor+) & Global Admin */
 export interface ForeclosureRecord {
   id: string;
   zvg_id: string;
@@ -68,7 +68,6 @@ export interface ForeclosureRecord {
   is_masked?: false;
 }
 
-/** Datensparsam maskierter Vorschau-Datensatz für unregistrierte Gäste */
 export interface ForeclosurePublicTeaser {
   id: string;
   bundesland: string;
@@ -102,6 +101,46 @@ export interface PaginatedForeclosuresResponse {
   total_pages: number;
   viewer_tier: UserTier;
   viewer_role: UserRole;
+}
+
+export interface UserProfileRecord {
+  uid: string;
+  email: string | null;
+  display_name: string | null;
+  phone_number: string | null;
+  phone_verified: boolean;
+  telegram_chat_id: string | null;
+  role: UserRole;
+  tier: UserTier;
+  subscription_status: SubscriptionStatus;
+  trial_used: boolean;
+  trial_ends_at: string | null;
+  billing_mode: "stripe_live" | "sandbox_simulation";
+  language: LanguageCode;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TelegramVerificationInitResponse {
+  token: string;
+  bot_username: string;
+  deep_link_url: string;
+  sandbox_available: boolean;
+}
+
+export interface CheckoutSessionResponse {
+  mode: "stripe_redirect" | "sandbox_activated";
+  checkout_url: string | null;
+  profile: UserProfileRecord;
+  trial_granted: boolean;
+  message: string;
+}
+
+export interface CustomerPortalResponse {
+  mode: "stripe_portal" | "sandbox_canceled";
+  portal_url: string | null;
+  profile: UserProfileRecord;
+  message: string;
 }
 
 export interface StatisticsResponse {
@@ -181,7 +220,10 @@ export interface ForeclosureFilters {
   pageSize: number;
 }
 
-export interface DemoSessionContext {
+export interface AuthSessionContext {
+  idToken: string | null;
   tier: UserTier;
   role: UserRole;
+  authenticated: boolean;
+  email: string | null;
 }
